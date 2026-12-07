@@ -390,11 +390,11 @@ describe('Post rules', () => {
       expect(data.photo_path).toBe(alicePhoto.path);
     });
 
-    test('published posts cannot be edited or deleted, even by their author', async () => {
-      for (const actor of [alice, bob]) {
-        expect((await actor.api.from('posts').update({ caption: 'changed' }).eq('id', alicePhoto.id)).error?.code).toBe('42501');
-        expect((await actor.api.from('posts').delete().eq('id', alicePhoto.id)).error?.code).toBe('42501');
-      }
+    test("only the author can change a published post, and only its caption", async () => {
+      expect((await bob.api.from('posts').update({ caption: 'changed' }).eq('id', alicePhoto.id).select()).data).toEqual([]);
+      expect((await bob.api.from('posts').delete().eq('id', alicePhoto.id).select()).data).toEqual([]);
+      expect((await alice.api.from('posts').update({ dining_hall_id: halls[1].id }).eq('id', alicePhoto.id)).error?.code).toBe('42501');
+      expect((await alice.api.from('posts').update({ photo_path: 'elsewhere.jpg' }).eq('id', alicePhoto.id)).error?.code).toBe('42501');
       const { data, error } = await bob.api.from('posts').select('caption').eq('id', alicePhoto.id).single();
       expect(error).toBeNull();
       expect(data?.caption).toBe('x'.repeat(280));
@@ -667,6 +667,46 @@ describe('Likes and comments', () => {
   test('denies anonymous like and comment reads', async () => {
     expect((await anonymous.from('likes').select('post_id')).error).not.toBeNull();
     expect((await anonymous.from('comments').select('id')).error).not.toBeNull();
+  });
+});
+
+describe('Editing and deleting posts', () => {
+  const photo = { id: '', path: '' };
+
+  beforeAll(async () => {
+    Object.assign(photo, newPhoto(alice));
+    await upload(alice, photo.path);
+    const { error } = await alice.api.from('posts').insert({ id: photo.id, author_id: alice.id, dining_hall_id: halls[0].id, photo_path: photo.path, caption: 'Before' });
+    expect(error).toBeNull();
+  });
+
+  test("another member cannot edit or delete the author's post", async () => {
+    expect((await bob.api.from('posts').update({ caption: 'Hijacked' }).eq('id', photo.id).select()).data).toEqual([]);
+    expect((await bob.api.from('posts').delete().eq('id', photo.id).select()).data).toEqual([]);
+    const { data } = await bob.api.from('posts').select('caption').eq('id', photo.id).single();
+    expect(data?.caption).toBe('Before');
+  });
+
+  test('the author can edit the caption', async () => {
+    const { data, error } = await alice.api.from('posts').update({ caption: 'After' }).eq('id', photo.id).select('caption').single();
+    expect(error).toBeNull();
+    expect(data?.caption).toBe('After');
+  });
+
+  test('a photo cannot be removed while its post exists', async () => {
+    const { data } = await alice.api.storage.from('food-photos').remove([photo.path]);
+    expect(data).toEqual([]);
+  });
+
+  test('the author can delete the post and then its photo, and it is gone for everyone', async () => {
+    const { data, error } = await alice.api.from('posts').delete().eq('id', photo.id).select('id');
+    expect(error).toBeNull();
+    expect(data).toHaveLength(1);
+    const removed = await alice.api.storage.from('food-photos').remove([photo.path]);
+    expect(removed.error).toBeNull();
+    expect(removed.data).toHaveLength(1);
+    expect((await bob.api.from('posts').select('id').eq('id', photo.id)).data).toEqual([]);
+    expect((await bob.api.storage.from('food-photos').createSignedUrl(photo.path, 60)).error).not.toBeNull();
   });
 });
 
