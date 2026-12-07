@@ -389,7 +389,8 @@ jobs:
     name: Smoke tests (staging)
     # A failure here marks the run failed, and release.yml refuses to promote this commit.
     needs: deploy-staging
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.57's browsers do not support ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     environment:
       name: staging
       url: ${{ vars.APP_URL }}
