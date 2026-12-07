@@ -1,0 +1,88 @@
+name: Roll back production
+
+# Puts a previous release's image back on production. The image is taken from the registry by version tag; nothing
+# is rebuilt and no migration is run (a migration that already ran is handled by a forward fix: docs/ops/RUNBOOK.md).
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to put back, without the v (for example 1.0.0)
+        required: true
+      reason:
+        description: What went wrong (recorded on the incident issue)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: production
+  cancel-in-progress: false
+
+jobs:
+  rollback:
+    name: Roll back production
+    runs-on: ubuntu-latest
+    # Same approval gate as a release.
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    permissions:
+      contents: read
+      issues: write
+      packages: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERSION: ${{ inputs.version }}
+      REASON: ${{ inputs.reason }}
+      APP_URL: ${{ vars.PRODUCTION_URL }}
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      REPO: ${{ github.repository }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Find the release image
+        id: image
+        run: |
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]] || { echo "::error::$VERSION is not a version"; exit 1; }
+          git fetch --quiet --tags origin
+          digest=$(docker buildx imagetools inspect "ghcr.io/$REPO:$VERSION" --format '{{json .Manifest}}' | jq -r .digest)
+          [ -n "$digest" ] && [ "$digest" != null ] || { echo "::error::No image tagged $VERSION in the registry"; exit 1; }
+          commit=$(git rev-list -n 1 "v$VERSION" 2>/dev/null || git ls-remote origin "refs/tags/v$VERSION^{}" | cut -f1)
+          [ -n "$commit" ] || { echo "::error::No tag v$VERSION"; exit 1; }
+          before=$(curl -sS --max-time 60 "$APP_URL/health" | jq -c '{version, commit}' || echo '{}')
+          { echo "digest=$digest"; echo "commit=$commit"; echo "before=$before"; } >> "$GITHUB_OUTPUT"
+          echo "Rolling back from $before to $VERSION ($digest)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Deploy the previous image
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}@${{ steps.image.outputs.digest }}
+        run: |
+          started=$(date -u +%s); echo "started=$started" >> "$GITHUB_ENV"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST --get --data-urlencode "imgURL=$IMAGE" "$RENDER_DEPLOY_HOOK")
+          [ "$code" -lt 300 ] || { echo "::error::Render deploy hook returned HTTP $code"; exit 1; }
+
+      - name: Wait for production to run it
+        env:
+          COMMIT: ${{ steps.image.outputs.commit }}
+        run: scripts/wait-for-deploy.sh "$APP_URL" "$COMMIT" "$VERSION"
+
+      - name: Record the rollback
+        env:
+          BEFORE: ${{ steps.image.outputs.before }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          took=$(( $(date -u +%s) - started ))
+          msg="Rolled back production from $BEFORE to $VERSION in ${took}s (deploy to healthy). Reason: $REASON. Run: $RUN_URL"
+          echo "$msg" | tee -a "$GITHUB_STEP_SUMMARY"
+          open=$(gh issue list --repo "$REPO" --label incident --state open --json number --jq '.[0].number // empty')
+          [ -n "$open" ] && gh issue comment "$open" --repo "$REPO" --body "$msg" || true

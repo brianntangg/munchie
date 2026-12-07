@@ -1,0 +1,15 @@
+{
+  "name": "munchie-smoke",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Post-deploy smoke tests: run against a deployed URL (staging after every deploy, production after a promotion).",
+  "scripts": {
+    "smoke": "playwright test",
+    "smoke:read-only": "playwright test --grep-invert @writes",
+    "seed:account": "node seed-smoke-account.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.57.0"
+  }
+}

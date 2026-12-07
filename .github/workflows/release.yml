@@ -1,0 +1,263 @@
+name: Release
+
+# Promotes a build that already passed on staging to production. Never rebuilds: production runs the exact image
+# (same digest) that staging ran and smoke tested.
+#   v1.0.0-rc1 (has a "-"): release candidate. Checks staging, publishes a pre-release; production is untouched.
+#   v1.0.0:                 checks staging, waits for a required reviewer (production environment), migrates the
+#                           production database, deploys, verifies production, publishes the GitHub Release.
+# Tags can only be created from commits on main (tag ruleset), and the production environment accepts only v* tags.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing release tag to promote again, for example v1.0.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Check staging passed
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+      packages: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+      version: ${{ steps.tag.outputs.version }}
+      commit: ${{ steps.tag.outputs.commit }}
+      prerelease: ${{ steps.tag.outputs.prerelease }}
+      digest: ${{ steps.image.outputs.digest }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      INPUT_TAG: ${{ inputs.tag }}
+
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+
+      - name: Read the tag
+        id: tag
+        run: |
+          tag="${INPUT_TAG:-$GITHUB_REF_NAME}"
+          if ! [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$tag is not a semantic version tag (vMAJOR.MINOR.PATCH or vMAJOR.MINOR.PATCH-rcN)"; exit 1
+          fi
+          version="${tag#v}"
+          commit="$(git rev-parse HEAD)"
+          if [ "$(tr -d '[:space:]' < VERSION)" != "$version" ]; then
+            echo "::error::VERSION at $tag says $(cat VERSION); bump VERSION and CHANGELOG.md in a pull request first"; exit 1
+          fi
+          if ! git merge-base --is-ancestor "$commit" origin/main; then
+            echo "::error::$tag is not on main; only main can be released"; exit 1
+          fi
+          prerelease=false; [[ "$version" == *-* ]] && prerelease=true
+          { echo "tag=$tag"; echo "version=$version"; echo "commit=$commit"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
+          echo "Releasing $tag from ${commit:0:7} (pre-release: $prerelease)"
+
+      - name: Require a green staging smoke run for this commit
+        env:
+          COMMIT: ${{ steps.tag.outputs.commit }}
+        run: |
+          runs=$(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$COMMIT&event=push&branch=main" --jq '[.workflow_runs[].id]')
+          for run in $(jq -r '.[]' <<<"$runs"); do
+            result=$(gh api "repos/$REPO/actions/runs/$run/jobs" --jq '.jobs[] | select(.name == "Smoke tests (staging)") | .conclusion')
+            if [ "$result" = "success" ]; then
+              echo "Staging smoke tests passed for ${COMMIT:0:7}: https://github.com/$REPO/actions/runs/$run"
+              echo "Staging smoke run: https://github.com/$REPO/actions/runs/$run" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "::error::No green 'Smoke tests (staging)' job for ${COMMIT:0:7}. Merge to main and wait for staging before tagging."
+          exit 1
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Tag the staging image with the version
+        # Adds tags to the existing image; nothing is rebuilt. The digest is what production will run.
+        id: image
+        env:
+          COMMIT: ${{ steps.tag.outputs.commit }}
+          VERSION: ${{ steps.tag.outputs.version }}
+        run: |
+          image="ghcr.io/$REPO"
+          digest=$(docker buildx imagetools inspect "$image:sha-$COMMIT" --format '{{json .Manifest}}' | jq -r .digest)
+          [ -n "$digest" ] && [ "$digest" != null ] || { echo "::error::No image for ${COMMIT:0:7}"; exit 1; }
+          docker buildx imagetools create -t "$image:$VERSION" "$image@$digest"
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          echo "Image: \`$image:$VERSION\` = \`$digest\`" >> "$GITHUB_STEP_SUMMARY"
+
+  production:
+    name: Deploy to production
+    needs: check
+    if: needs.check.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    # The production environment requires a reviewer's approval before this job starts.
+    environment:
+      name: production
+      url: ${{ vars.PRODUCTION_URL }}
+    concurrency:
+      group: production
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      APP_URL: ${{ vars.PRODUCTION_URL }}
+      IMAGE: ghcr.io/${{ github.repository }}@${{ needs.check.outputs.digest }}
+      COMMIT: ${{ needs.check.outputs.commit }}
+      VERSION: ${{ needs.check.outputs.version }}
+
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+
+      - name: Check production settings
+        run: |
+          missing=0
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF RENDER_DEPLOY_HOOK APP_URL; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set in the production environment or repository variables (see docs/ops/RUNBOOK.md)."; missing=1; fi
+          done
+          exit $missing
+
+      - name: Record the version being replaced
+        run: |
+          previous=$(curl -sS --max-time 60 "$APP_URL/health" | jq -r '.version // "unknown"' || echo unknown)
+          echo "Replacing production version: $previous" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "To roll back: Actions > Roll back production > version $previous (docs/ops/RUNBOOK.md)" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with:
+          version: 2.120.0
+
+      - name: Migrate the production database
+        # Never --include-seed: production holds no demo or seed data.
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD"
+          supabase db push --yes --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Deploy the staging-tested image
+        run: |
+          echo "Deploying $IMAGE"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST --get --data-urlencode "imgURL=$IMAGE" "$RENDER_DEPLOY_HOOK")
+          [ "$code" -lt 300 ] || { echo "::error::Render deploy hook returned HTTP $code"; exit 1; }
+
+      - name: Wait for production to run this release
+        run: scripts/wait-for-deploy.sh "$APP_URL" "$COMMIT" "$VERSION"
+
+  verify:
+    name: Verify production
+    # Read-only checks on production. A failure opens an incident issue (the team's alert) and points to the rollback.
+    needs: [check, production]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    defaults:
+      run:
+        working-directory: e2e
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Install Playwright
+        run: npm ci && npx playwright install --with-deps chromium
+
+      - name: Run read-only smoke tests against production
+        # Signed-in checks run only when a production monitor account is configured; nothing is written.
+        env:
+          BASE_URL: ${{ vars.PRODUCTION_URL }}
+          SUPABASE_URL: ${{ vars.PRODUCTION_SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_SUPABASE_PUBLISHABLE_KEY }}
+          SMOKE_EMAIL: ${{ secrets.PRODUCTION_MONITOR_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.PRODUCTION_MONITOR_PASSWORD }}
+          EXPECTED_COMMIT: ${{ needs.check.outputs.commit }}
+          EXPECTED_VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          if [ -n "$SMOKE_EMAIL" ]; then npm run smoke:read-only; else npx playwright test health sign-in --grep-invert "signed-in"; fi
+
+      - name: Save the report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: smoke-report-production-${{ needs.check.outputs.version }}
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 30
+
+      - name: Alert the team
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.check.outputs.version }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+        run: |
+          ../scripts/alert.sh "Production checks failed after releasing $VERSION" \
+            "Release $VERSION failed its production checks: $RUN_URL. Follow the rollback steps in docs/ops/RUNBOOK.md."
+
+
+  publish:
+    name: Publish GitHub Release
+    needs: [check, production, verify]
+    # Release candidates skip production; full releases publish only after production is verified.
+    if: always() && needs.check.result == 'success' && (needs.check.outputs.prerelease == 'true' || needs.verify.result == 'success')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.check.outputs.tag }}
+      VERSION: ${{ needs.check.outputs.version }}
+      PRERELEASE: ${{ needs.check.outputs.prerelease }}
+      DIGEST: ${{ needs.check.outputs.digest }}
+      REPO: ${{ github.repository }}
+
+    steps:
+      - name: Check out the tagged commit
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ needs.check.outputs.commit }}
+
+      - name: Create the release from CHANGELOG.md
+        run: |
+          # The version's section of the changelog, up to the next "## [" heading.
+          awk -v v="$VERSION" '$0 ~ "^## \\[" v "\\]" {on=1; next} on && /^## \[/ {exit} on {print}' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "::error::CHANGELOG.md has no section for $VERSION"; exit 1; }
+          { echo; echo "**Container image:** \`ghcr.io/$REPO:$VERSION\` (\`$DIGEST\`)"; } >> notes.md
+          flags=(--title "Munchie $VERSION" --notes-file notes.md)
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); else flags+=(--latest); fi
+          if gh release view "$TAG" >/dev/null 2>&1; then gh release edit "$TAG" "${flags[@]}"; else gh release create "$TAG" --verify-tag "${flags[@]}"; fi
