@@ -90,6 +90,9 @@ describe('displayNameError', () => {
   it('rejects blank and too-long names with a clear message', () => {
     expect(displayNameError('   ')).toBe('Enter a display name.');
     expect(displayNameError('x'.repeat(41))).toBe('Use 40 characters or fewer.');
+    // Emoji are two UTF-16 units each but one character to the database.
+    expect(displayNameError('🍕'.repeat(40))).toBe('');
+    expect(displayNameError('🍕'.repeat(41))).toBe('Use 40 characters or fewer.');
   });
 });
 

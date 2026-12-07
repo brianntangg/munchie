@@ -7,7 +7,7 @@ import { Field } from '@/components/form-ui';
 import { DisplayNameContext } from '@/components/ProfileGate';
 import { ProfileStats } from '@/components/ProfileStats';
 import { useAuth } from '@/lib/auth';
-import { DISPLAY_NAME_MAX, displayNameError, loadProfile, updateDisplayName, type Profile } from '@/lib/profiles';
+import { displayNameError, loadProfile, updateDisplayName, type Profile } from '@/lib/profiles';
 import { message, supabase } from '@/lib/supabase';
 import { spacing, type } from '@/theme';
 // Lets a member change their display name. The new name shows on all their posts, since posts look the name up.
@@ -21,11 +21,11 @@ function EditName({ userId, current, onSaved }: { userId: string; current: strin
     if (problem) { setError(problem); return; }
     setBusy(true); setError('');
     try { onSaved(await updateDisplayName(userId, name)); setEditing(false); }
-    catch (error) { setError(message(error)); } finally { setBusy(false); }
+    catch (cause) { setError(message(cause)); } finally { setBusy(false); }
   }
   if (!editing) return <Button label="Edit name" variant="secondary" onPress={() => { setName(current); setError(''); setEditing(true); }} />;
   return <View style={{ alignSelf: 'stretch', gap: spacing.sm }}>
-    <Field label="Display name" value={name} onChangeText={setName} maxLength={DISPLAY_NAME_MAX} editable={!busy} autoComplete="name" autoFocus onSubmitEditing={save} />
+    <Field label="Display name" value={name} onChangeText={setName} editable={!busy} autoComplete="name" onSubmitEditing={save} />
     <Banner message={error} />
     <Button label="Save name" loading={busy} disabled={!name.trim() || name.trim() === current} onPress={save} />
     <Button label="Cancel" variant="secondary" disabled={busy} onPress={() => setEditing(false)} />

@@ -36,7 +36,8 @@ export const DISPLAY_NAME_MAX = 40;
 export function displayNameError(name: string): string {
   const trimmed = name.trim();
   if (!trimmed) return 'Enter a display name.';
-  if (trimmed.length > DISPLAY_NAME_MAX) return `Use ${DISPLAY_NAME_MAX} characters or fewer.`;
+  // Count characters the way the database does (code points), so an emoji counts once, not twice (review of #87).
+  if ([...trimmed].length > DISPLAY_NAME_MAX) return `Use ${DISPLAY_NAME_MAX} characters or fewer.`;
   return '';
 }
 

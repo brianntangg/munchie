@@ -4,6 +4,7 @@ import { ProfileSetup } from './ProfileSetup';
 import { message, supabase } from '@/lib/supabase';
 // Screens inside the gate call this after the member renames themselves, so the header avatar updates too.
 export const DisplayNameContext = createContext<(name: string) => void>(() => {});
+const noop = () => {};
 
 // Shows the app only once the member has a profile, asking new members for a name first. `onName` gets the member's
 // display name as soon as it is known: when an existing profile loads, or right after a new member saves one.
@@ -26,4 +27,3 @@ export function ProfileGate({ userId, onName, children }: PropsWithChildren<{ us
   if (status === 'missing') return <ProfileSetup userId={userId} onSaved={(name) => { onName?.(name); setStatus('ready'); }} />;
   return <DisplayNameContext.Provider value={onName ?? noop}>{children}</DisplayNameContext.Provider>;
 }
-const noop = () => {};
