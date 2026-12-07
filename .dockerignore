@@ -1,0 +1,16 @@
+# Only apps/mobile and server/ are needed to build the image. Never send secrets or build output.
+**/node_modules
+**/.env
+**/.env.*
+!**/.env.example
+**/dist
+**/dist-pages
+**/coverage
+**/.expo
+.git
+.github
+docs
+scraper
+supabase
+docker
+*.md

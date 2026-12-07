@@ -1,0 +1,64 @@
+name: Uptime monitor
+
+# Checks production's /health every 10 minutes from outside the host. Failing three times in a row (about a minute,
+# enough to ride out a free-tier cold start) opens an "incident" issue and posts to the team chat (scripts/alert.sh).
+# The next healthy check comments and closes the issue.
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: uptime
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Check production health
+    if: vars.PRODUCTION_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      APP_URL: ${{ vars.PRODUCTION_URL }}
+      ALERT_WEBHOOK_URL: ${{ secrets.ALERT_WEBHOOK_URL }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check /health
+        id: health
+        run: |
+          for attempt in 1 2 3; do
+            code=$(curl -sS -o body.json -w '%{http_code}' --max-time 30 "$APP_URL/health" || echo 000)
+            if [ "$code" = 200 ] && jq -e '.status == "ok" and .database == "reachable"' body.json >/dev/null; then
+              echo "Healthy: $(cat body.json)"; echo "healthy=true" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+            echo "Attempt $attempt: HTTP $code $(cat body.json 2>/dev/null)"; sleep 20
+          done
+          echo "healthy=false" >> "$GITHUB_OUTPUT"
+          echo "detail=HTTP $code $(head -c 300 body.json 2>/dev/null)" >> "$GITHUB_OUTPUT"
+
+      - name: Alert
+        if: steps.health.outputs.healthy == 'false'
+        env:
+          DETAIL: ${{ steps.health.outputs.detail }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          scripts/alert.sh "Production health check failing" "$APP_URL/health failed 3 checks in a row at $(date -u +%H:%MZ): $DETAIL. Run: $RUN_URL. Runbook: docs/ops/RUNBOOK.md"
+          exit 1
+
+      - name: Close a resolved incident
+        if: steps.health.outputs.healthy == 'true'
+        run: |
+          # Only incidents this monitor opened; a failed release check stays open until someone rolls back.
+          open=$(gh issue list --repo "$GITHUB_REPOSITORY" --label incident --state open --json number,title \
+            --jq '[.[] | select(.title == "Production health check failing")][0].number // empty')
+          if [ -n "$open" ]; then
+            gh issue close "$open" --repo "$GITHUB_REPOSITORY" --comment "Recovered: $APP_URL/health is healthy again at $(date -u +%H:%MZ). $(cat body.json)"
+          fi

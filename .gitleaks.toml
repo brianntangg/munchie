@@ -1,0 +1,9 @@
+# gitleaks settings for the Security scan (docs/security/scan-results.md).
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Known non-secrets"
+# .env.example holds Supabase's published self-hosting demo keys (signed with the demo JWT secret in the same file).
+# They only work against the local docker compose stack; staging and production keys are never committed.
+paths = ['''^\.env\.example$''']

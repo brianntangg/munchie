@@ -1,0 +1,7 @@
+# Local settings for docker compose (copied from .env.example); never committed
+.env
+.env.*
+!.env.example
+node_modules/
+playwright-report/
+test-results/

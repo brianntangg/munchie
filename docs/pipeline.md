@@ -1,159 +1,97 @@
 # CI/CD pipeline
 
-Defined in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) (GitHub Actions).
-For what the integration tests cover, see [integration tests](integration-tests.md).
+Three workflows take a change from pull request to production:
 
-## When it runs
+| Workflow | File | Runs on | What it does |
+| --- | --- | --- | --- |
+| Mobile CI | [`ci.yml`](../.github/workflows/ci.yml) | Every pull request and every merge to `main` | All checks and the container image build. On `main` it also pushes the image, deploys it to **staging** and runs the smoke tests there |
+| Release | [`release.yml`](../.github/workflows/release.yml) | A `v*` tag (or a manual run naming a tag) | Checks that the tagged commit passed on staging, then, after a reviewer approves, promotes **the same image** to **production** and publishes the GitHub Release |
+| Roll back production | [`rollback.yml`](../.github/workflows/rollback.yml) | Manual | Puts a previous release's image back on production ([runbook](ops/RUNBOOK.md#roll-back)) |
+| Uptime monitor | [`uptime.yml`](../.github/workflows/uptime.yml) | Every 10 minutes | Checks production `/health` and raises an alert when it fails |
 
-| Event | What runs |
-| --- | --- |
-| Pull request (opened or updated) | All checks; no build |
-| Merge to `main` | All checks, the web build artifact, hosted database migrations, then a deploy to GitHub Pages |
-| Sprint tag pushed (e.g. `sprint3`) | All checks, the web build, then a GitHub release |
+Where everything runs is in [deployment](ops/deployment.md); why, in the
+[hosting ADR](ops/adr-002-hosting-and-release.md); how to operate it, in the [runbook](ops/RUNBOOK.md).
 
-## Stages
-
-Each stage waits for the one before it, and the run stops at the first failure.
+## From pull request to production
 
 ```mermaid
 flowchart LR
-  trigger([PR, merge to main,<br/>or sprint tag])
-
-  subgraph unit [Lint and typecheck mobile app]
+  pr([Pull request]) --> checks
+  subgraph checks [Checks: every pull request and merge]
     direction TB
-    install[npm ci<br/>from package-lock.json] --> lint[ESLint] --> tsc[TypeScript<br/>tsc --noEmit] --> jest[Jest unit tests<br/>70% coverage gate]
+    unit[Lint, typecheck,<br/>unit tests 70% gate] --> integ[Integration tests<br/>local Supabase] --> cov[Coverage report]
+    scraper[Scraper lint + tests]
+    server[Web server tests]
+    sec[Security scan<br/>pins, npm/pip audit,<br/>Semgrep, Bandit, gitleaks]
   end
-
-  subgraph integration [Integration tests]
-    direction TB
-    supa[Start local Supabase] --> pgtap[pgTAP database tests] --> backend[Backend tests<br/>supabase-js to Supabase]
-  end
-
-  subgraph scraper [Scraper lint and tests]
-    direction TB
-    pip[pip install<br/>pinned requirements.txt] --> ruff[ruff] --> pytest[pytest]
-  end
-
-  subgraph security [Security scan]
-    direction TB
-    pins[actions pinned<br/>to commit SHAs] --> npmaudit[npm audit<br/>high or critical] --> pipaudit[pip-audit] --> sast[Semgrep + Bandit<br/>static analysis] --> leaks[gitleaks<br/>whole history]
-  end
-
-  coverage[Coverage report<br/>on the run summary]
-  build[Build web artifact<br/>munchie-web-commit]
-  migrate[Migrate hosted database<br/>supabase db push]
-  deploy[Deploy to GitHub Pages<br/>brianntangg.github.io/munchie]
-  release[Publish release<br/>zipped build]
-
-  trigger --> unit --> integration --> coverage --> build
-  trigger --> scraper --> build
-  trigger --> security --> build
-  build -- main only --> migrate --> deploy
-  build -- sprint tag only --> release
+  checks --> image[Build container image<br/>PR: build + check<br/>main: push to GHCR<br/>tag sha-commit]
+  image -- merge to main --> stg[Deploy to staging<br/>migrate staging DB + seed<br/>deploy image by digest<br/>wait for /health]
+  stg --> smoke[Smoke tests on staging<br/>health, sign-in,<br/>post a meal, screens]
+  smoke -. green run required .-> tag([git tag v1.2.3<br/>on main])
+  tag --> check[Release: check staging passed<br/>tag image with version]
+  check --> approve{{Approval<br/>production environment<br/>required reviewer}}
+  approve --> prod[Deploy to production<br/>migrate production DB<br/>same image digest<br/>wait for /health]
+  prod --> verify[Verify production<br/>read-only smoke tests]
+  verify --> rel[GitHub Release<br/>notes from CHANGELOG]
+  verify -. fails .-> alert[Incident issue + chat alert<br/>then roll back]
 ```
+
+## Stages
 
 | Stage (job) | What it does | Fails when |
 | --- | --- | --- |
-| Lint and typecheck mobile app | `npm ci` from the lock file, ESLint, `tsc --noEmit`, then Jest unit tests with coverage | Lint or type errors, a failing unit test, or coverage of `src/lib` below 70% |
+| Lint and typecheck mobile app | `npm ci` from the lock file, ESLint, `tsc --noEmit`, Jest unit tests with coverage | Lint or type errors, a failing unit test, or coverage of `src/lib` below 70% |
 | Integration tests (local Supabase) | Starts Supabase in the runner, runs the pgTAP database tests, then the backend tests through supabase-js | A database rule or an app-to-backend check fails |
-| Coverage report | Posts a statements/branches/functions/lines table to the run summary | Integration tests failed, so it is skipped |
-| Scraper lint and tests | Installs pinned Python requirements, runs ruff, then pytest on saved pages | Lint errors or a failing parser test |
-| Security scan | Checks that actions are pinned to commit SHAs, `npm audit` on the app's production dependencies, `pip-audit` on the scraper requirements, Semgrep and Bandit static analysis, and a gitleaks secret scan of the whole history | An unpinned action, a High or critical npm advisory not in `.github/npm-audit-allowlist.txt`, a known vulnerability in a scraper requirement, a High (ERROR) Semgrep or High Bandit result, or any leaked secret. Triage: `docs/security/scan-results.md` |
-| Build web artifact (merge or tag only) | Exports the web app and uploads it as `munchie-web-<commit>` (or `munchie-web-<tag>`), plus a `/munchie` build for GitHub Pages | Any check failed, so it is skipped |
-| Migrate hosted database (main only) | Lists pending migrations, then applies them to the hosted Supabase project with `supabase db push` | A credential in the `production` environment is missing, or a migration fails against the hosted database |
-| Deploy to GitHub Pages (main only) | Publishes the Pages build to <https://brianntangg.github.io/munchie> | The build or the migration failed, so it is skipped and the previous site stays up |
-| Publish release (tag only) | Zips the build and publishes it as a GitHub release named after the tag | The build failed, so it is skipped |
+| Coverage report | Posts the coverage table to the run summary | Integration tests failed, so it is skipped |
+| Scraper lint and tests | ruff and pytest on saved pages | Lint errors or a failing parser test |
+| Web server tests | `node --test` on `server/lib.mjs` (health body, logging, path handling, config injection) | A failing test or line coverage below 90% |
+| Security scan | Action pins, `npm audit`, `pip-audit`, Semgrep, Bandit, gitleaks over the whole history | See [scan results](security/scan-results.md) |
+| Build container image | Builds the multi-stage `Dockerfile`. On a pull request it loads the image and checks it runs as non-root, has no npm or source maps, serves `/health` and logs JSON. On `main` it pushes `ghcr.io/brianntangg/munchie:sha-<commit>` | The Dockerfile is broken or a check fails |
+| Deploy to staging (main only) | `supabase db push --include-seed` to the staging project, seeds the smoke-test account, calls the Render deploy hook with the image **digest**, then waits until staging `/health` reports this commit | A setting is missing, a migration fails, or staging never reports the commit (15 minutes) |
+| Smoke tests (staging) (main only) | Playwright against the staging URL ([e2e](../e2e/README.md)) | Any smoke test fails. The run is red and `release.yml` refuses to promote this commit |
 
-Unit and integration tests are separate jobs, so a red check shows which layer
-broke. Tests never call paid or external services: the backend runs in the CI
-runner, email codes are read from Supabase's local inbox, and scraper tests use
-saved pages instead of the live NetNutrition site. The only secrets are the
-hosted database credentials, which only the migration job can read (see
-[hosted migrations](#hosted-migrations)); the deploy uses GitHub's built-in Pages token.
-Every job's token is read-only unless the job asks for more, and third-party
-actions are pinned to commit SHAs. Dependabot opens pull requests for security
-fixes in npm and pip dependencies and for new action versions
-(`.github/dependabot.yml`). An advisory goes on the npm allowlist only when no fix
-exists yet, with the reason and when to remove it.
+A green run on `main` ends with the new commit live on staging and smoke tested.
 
-## Continuous delivery
+## Releases
 
-Every merge to `main` that passes all checks is deployed to
-<https://brianntangg.github.io/munchie>, backed by a hosted Supabase project.
-The same run uploads a versioned, runnable web build (`munchie-web-<commit>`);
-the steps to run it are in the [README](../README.md#run-a-release-build).
-Sprint tags also publish it as a
-[release](https://github.com/brianntangg/munchie/releases). Tag runs do not
-deploy, because the `github-pages` environment only accepts `main`.
+Versions follow semantic versioning. [`VERSION`](../VERSION) holds the version the next release will have,
+and `/health` reports it. [`CHANGELOG.md`](../CHANGELOG.md) lists user-visible changes per version.
 
-The build reads the hosted project from the repository variables
-`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` (both public).
-If they are unset, it builds against local Supabase instead and skips the Pages
-deploy. The Pages build sets `EXPO_BASE_URL=/munchie` (read by
-`apps/mobile/app.config.js`) so assets load from the subpath, and copies
-`index.html` to `404.html` so deep links survive a refresh. The release build
-stays at the root.
+1. In a pull request, set `VERSION` (for example `1.0.0`) and move the `Unreleased` entries in `CHANGELOG.md`
+   under `## [1.0.0] - date`. Merge it and wait for the staging smoke tests to pass.
+2. Tag that commit on `main` and push the tag: `git tag v1.0.0 <commit> && git push origin v1.0.0`.
+3. **Release** runs:
+   - **Check staging passed**: the tag must match `VERSION`, be on `main`, and its commit must have a green
+     **Smoke tests (staging)** job. The image built for that commit gets the version tag (`:1.0.0`); nothing is rebuilt.
+   - **Deploy to production**: waits for a reviewer to approve in the Actions run, migrates the production
+     database (never seeded), deploys the image by digest, and waits for `/health` to report the version and commit.
+   - **Verify production**: read-only Playwright checks. A failure opens an `incident` issue and alerts the team.
+   - **Publish GitHub Release**: notes are the version's `CHANGELOG.md` section plus the image digest.
 
-Tests never touch the hosted project; database changes reach it only through
-the migration job, never with seed data (see
-[hosted development](architecture.md#hosted-development)).
+A tag with a suffix (`v1.0.0-rc1`) is a release candidate: it is checked against staging and published as a
+pre-release, but never deployed to production.
 
-### Hosted migrations
+## Protecting `main`, tags and production
 
-On each merge to `main`, the migration job applies new migrations to the hosted
-database after the build and before the Pages deploy. If a migration fails, the
-deploy is skipped and the previous site keeps running against the unchanged
-database. Fix the migration in a new pull request; a merged migration is never edited.
-
-The previous site runs against the new schema for the minute between the
-migration and the deploy, so migrations must be additive (see
-[database changes](architecture.md#database-changes)). Only one migration job
-runs at a time; a queued run applies every pending migration.
-
-The job reads its credentials from the `production` environment
-(**Settings → Environments**), which accepts deployments only from `main`, so
-pull request runs cannot read them:
-
-| Name | Kind | Value |
-| --- | --- | --- |
-| `SUPABASE_ACCESS_TOKEN` | Secret | A personal access token from [Supabase account tokens](https://supabase.com/dashboard/account/tokens) |
-| `SUPABASE_DB_PASSWORD` | Secret | The hosted database password (**Project Settings → Database**) |
-| `SUPABASE_PROJECT_REF` | Variable | The project ref, the subdomain in `EXPO_PUBLIC_SUPABASE_URL` |
-
-If any of them is missing, the migration job fails with an error naming it and
-the site does not deploy.
+- **Branch protection on `main`:** a pull request with one teammate's approval (stale approvals dismissed), every
+  check green on an up-to-date branch (including **Security scan**, **Web server tests** and
+  **Build container image**), resolved conversations, no force pushes, same rules for admins.
+- **Tags:** a ruleset ("Release tags") stops anyone but repository admins from moving or deleting a `v*` tag once
+  it exists, and `release.yml` refuses a tag whose commit is not on `main`.
+- **Environments** (**Settings → Environments**):
+  - `staging` accepts deployments only from `main`.
+  - `production` accepts deployments only from `v*` tags (releases) and `main` (the rollback and menu-sync
+    workflows), and requires a reviewer from the team.
+  - Each has its own secrets ([runbook](ops/RUNBOOK.md#configuration-and-secrets)); pull request runs can read neither.
 
 ## Walkthrough: red, green, deploy
 
-The life of one pull request, using a lint error as the example.
+1. **Red.** Push a commit with a lint error; the pull request's **Checks** tab shows the failing job and line.
+2. **Green.** Fix it and push. Every check re-runs and passes, including the image build.
+3. **Merge.** On `main` the run continues: **Build container image** pushes `sha-<commit>`, **Deploy to staging**
+   links to the staging URL, and **Smoke tests (staging)** uploads its Playwright report as an artifact.
+4. **Release.** Tag the commit; approve **Deploy to production** when asked; the run links to production and to the
+   new GitHub Release.
 
-1. **Red.** Push a commit that adds an unused import to a Python file. On the pull
-   request's **Checks** tab, **Scraper lint and tests** shows a red X: ruff reports
-   `F401 imported but unused`, even though every test still passes. **Details** opens the
-   log with the failing line. Pull requests never build or deploy, and `main` cannot be
-   merged into while a required check is red.
-2. **Green.** Remove the import and push. The same pull request re-runs every check and
-   they all pass. A new push dismisses earlier approvals, so ask for the review after the
-   last push.
-3. **Merge.** Once approved, use **Squash and merge**. The push to `main` runs the same
-   checks plus the stages pull requests skip. On the run's summary page:
-   - **Build web artifact** uploads `munchie-web-<commit>`, listed under **Artifacts**.
-   - **Migrate hosted database** applies any pending migrations; with none, it does nothing.
-   - **Deploy to GitHub Pages** publishes the site and links to it.
-
-A walkthrough pull request should not add a migration, because merging it applies the
-migration to the hosted database.
-
-## Protecting `main`
-
-Branch protection on `main` requires:
-
-- a pull request, with one approving review from a teammate (stale approvals are
-  dismissed when new commits are pushed)
-- the CI checks to pass, on a branch that is up to date with `main`
-- resolved review conversations
-- no force pushes or deletions, and the same rules for administrators
-
-Branch protection applies only to `main`, so stacked pull requests are merged
-only after their base has merged and GitHub has retargeted them to `main` (see
-[Contributing](../README.md#contributing)).
+Shown failing on purpose: a smoke test failing on staging blocks the release (**Check staging passed** stops with
+"No green 'Smoke tests (staging)' job"). See the [runbook](ops/RUNBOOK.md) for recovery steps.
