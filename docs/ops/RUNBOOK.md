@@ -62,6 +62,13 @@ Render → each service → **Environment**: `SUPABASE_URL`, `SUPABASE_PUBLISHAB
 7. **Check afterwards:** open <https://munchie.onrender.com/health> (version and commit), sign in with a Vanderbilt
    email, open the feed and a dining hall. Note the previous version shown in the job summary; it is what you roll
    back to.
+8. **Export the production database** (the free plan has no downloadable backups). Supabase → production project →
+   **Connect → Session pooler** → copy the URI, then:
+   ```sh
+   npx supabase db dump --db-url "<session pooler URI with the password>" -f munchie-prod-1.0.0.sql
+   npx supabase db dump --db-url "<same URI>" --data-only -f munchie-prod-1.0.0-data.sql
+   ```
+   Keep both files in the team's private drive, **never in the repository** (they hold students' emails and posts).
 
 A release candidate (`v1.0.0-rc1`) follows the same steps but stops after **Check staging passed** and publishes a
 pre-release; production is not touched.
