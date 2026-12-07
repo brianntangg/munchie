@@ -50,10 +50,12 @@ Render → each service → **Environment**: `SUPABASE_URL`, `SUPABASE_PUBLISHAB
 1. Make sure the commit you want is green on staging (previous section) and that `VERSION` and `CHANGELOG.md` in
    that commit name the release (see [releases](../pipeline.md#releases)).
 2. Tag and push from an up-to-date `main`:
+
    ```sh
    git switch main && git pull
    git tag -a v1.0.0 -m "Munchie 1.0.0" && git push origin v1.0.0
    ```
+
 3. Actions → **Release** → the run for the tag. **Check staging passed** must be green.
 4. **Approve:** the **Deploy to production** job waits with "Review deployments". A teammate other than the person
    who tagged (any of the four maintainers) clicks **Review deployments → production → Approve and deploy**.
