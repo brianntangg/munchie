@@ -268,7 +268,41 @@ isOneToOne: false
                 }
           }
           Views: {
-            [_ in never]: never
+            "dish_ratings": {
+                  Row: {
+                    "average": number | null,"dining_hall_id": string | null,"menu_item_id": string | null,"rating_count": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "menu_items_dining_hall_id_fkey"
+      columns: ["dining_hall_id"]
+isOneToOne: false
+      referencedRelation: "dining_halls"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ratings_menu_item_id_fkey"
+      columns: ["menu_item_id"]
+isOneToOne: false
+      referencedRelation: "menu_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"hall_ratings": {
+                  Row: {
+                    "average": number | null,"dining_hall_id": string | null,"rating_count": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "menu_items_dining_hall_id_fkey"
+      columns: ["dining_hall_id"]
+isOneToOne: false
+      referencedRelation: "dining_halls"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
           }
           Functions: {
             "health":

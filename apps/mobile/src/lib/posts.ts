@@ -127,3 +127,41 @@ export async function loadPost(id: string): Promise<FeedPost | null> {
   const [post] = await toFeedPosts([data]);
   return post;
 }
+
+// The database allows captions up to this length.
+export const CAPTION_MAX = 280;
+
+// Changes the caption of one of the member's own posts and returns the saved caption.
+// Row-level security matches only the author's posts, so no row comes back for anyone else's.
+export async function updateCaption(id: string, caption: string): Promise<string> {
+  const trimmed = caption.trim();
+  if (trimmed.length > CAPTION_MAX) throw new Error(`Captions can be up to ${CAPTION_MAX} characters.`);
+  const { data, error } = await supabase.from('posts').update({ caption: trimmed }).eq('id', id).select('caption').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('You can only edit your own posts.');
+  return data.caption;
+}
+
+// Screens showing lists of posts subscribe here, so a deleted post disappears from every feed right away.
+const deletedListeners = new Set<(id: string) => void>();
+export function onPostDeleted(listener: (id: string) => void): () => void {
+  deletedListeners.add(listener);
+  return () => { deletedListeners.delete(listener); };
+}
+
+// Deletes one of the member's own posts, then its photo files. The database removes the post's photo rows, likes
+// and comments with it. The post is gone even if a file cannot be removed, so that case is reported, not thrown:
+// `photosRemoved` is false and the leftover file is only reachable by the author.
+export async function deletePost(id: string): Promise<{ photosRemoved: boolean }> {
+  const { data: photos, error: lookupError } = await supabase.from('post_photos').select('photo_path').eq('post_id', id);
+  if (lookupError) throw lookupError;
+  const { data: deleted, error } = await supabase.from('posts').delete().eq('id', id).select('id');
+  if (error) throw error;
+  if (!deleted?.length) throw new Error('You can only delete your own posts.');
+  for (const listener of deletedListeners) listener(id);
+  const paths = (photos ?? []).map((photo) => photo.photo_path);
+  if (!paths.length) return { photosRemoved: true };
+  // Storage policies that block a file don't raise an error; the file is just left out of `data`.
+  const { data: removed, error: storageError } = await supabase.storage.from('food-photos').remove(paths);
+  return { photosRemoved: !storageError && removed?.length === paths.length };
+}

@@ -33,6 +33,8 @@ create table public.reports (
 );
 create index reports_created on public.reports (created_at);
 create index reports_comment on public.reports (comment_id);
+-- Removing a post deletes its reports by post_id, which the unique (reporter_id, post_id) index can't serve.
+create index reports_post on public.reports (post_id);
 
 alter table public.reports enable row level security;
 revoke all on public.reports from anon, authenticated;
