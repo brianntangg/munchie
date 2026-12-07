@@ -11,7 +11,8 @@ import { loadLikes, type LikeSummary } from '../lib/likes';
 import { useAuth } from '../lib/auth';
 import { shouldRefreshOnReturn } from '../lib/feed-refresh';
 
-export function Feed({ hallId, authorId, authorIds, refreshFilter, title = 'Feed', header, edges = ['top'] }: { hallId?: string; authorId?: string; authorIds?: string[]; refreshFilter?: () => Promise<string[] | void>; title?: string; header?: ReactNode; edges?: ('top' | 'bottom')[] }) {
+// `emptyText` replaces the message shown when there are no posts, for feeds where "be the first to share" does not fit.
+export function Feed({ hallId, authorId, authorIds, refreshFilter, title = 'Feed', header, emptyText = 'No meals yet. Be the first to share your plate.', edges = ['top'] }: { hallId?: string; authorId?: string; authorIds?: string[]; refreshFilter?: () => Promise<string[] | void>; title?: string; header?: ReactNode; emptyText?: string; edges?: ('top' | 'bottom')[] }) {
   const [posts, setPosts] = useState<FeedPost[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -69,7 +70,7 @@ export function Feed({ hallId, authorId, authorIds, refreshFilter, title = 'Feed
       <Button title="Refresh feed" secondary disabled={refreshing} onPress={refresh} />
       <ErrorText>{error}</ErrorText>{!!error && <Button title="Retry feed" secondary onPress={refresh} />}
     </View>}
-    ListEmptyComponent={<Text style={styles.body}>{refreshing ? 'Loading meals…' : error ? 'The feed could not be loaded.' : 'No meals yet. Be the first to share your plate.'}</Text>}
+    ListEmptyComponent={<Text style={styles.body}>{refreshing ? 'Loading meals…' : error ? 'The feed could not be loaded.' : emptyText}</Text>}
     renderItem={({ item }) => <View style={{ marginBottom: 18 }}><PostCard post={item} likes={likes[item.id]} /></View>}
     ListFooterComponent={loadingMore ? <ActivityIndicator /> : hasMore ? <Button title="Load more meals" secondary onPress={more} /> : null}
   /></SafeAreaView>;
