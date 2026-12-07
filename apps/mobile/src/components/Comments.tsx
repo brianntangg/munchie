@@ -4,7 +4,9 @@ import { Alert, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'r
 import { Avatar, Banner, Button, Card, LoadingSpinner } from './ui';
 import { useAuth } from '@/lib/auth';
 import { addComment, deleteComment, isValidComment, loadComments, MAX_COMMENT_LENGTH, type Comment } from '@/lib/comments';
+import { reportComment } from '@/lib/moderation';
 import { countLabel } from '@/lib/profiles';
+import { ReportForm } from './ReportForm';
 import { message } from '@/lib/supabase';
 import { colors, radius, spacing, type } from '@/theme';
 
@@ -21,7 +23,7 @@ function confirmDelete(onConfirm: () => void) {
   ]);
 }
 
-// A post's comments, oldest first, with a box to add one. Members see Delete only on their own comments.
+// A post's comments, oldest first, with a box to add one. Members see Delete on their own comments and Report on others'.
 export function Comments({ postId }: { postId: string }) {
   const { session } = useAuth();
   const me = session?.user.id;
@@ -79,6 +81,7 @@ export function Comments({ postId }: { postId: string }) {
         <View style={{ flex: 1, gap: 2 }}>
           <Text style={type.caption}><Text style={styles.author}>{comment.authorName}</Text> · {new Date(comment.createdAt).toLocaleString()}</Text>
           <Text style={type.body}>{comment.body}</Text>
+          {comment.authorId !== me && <ReportForm compact label="Report comment" send={(reason) => reportComment(comment.id, reason)} />}
         </View>
         {comment.authorId === me && <Pressable onPress={() => confirmDelete(() => remove(comment.id))} disabled={deleting === comment.id} hitSlop={8}
           accessibilityRole="button" accessibilityLabel="Delete your comment">

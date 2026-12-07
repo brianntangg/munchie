@@ -393,7 +393,8 @@ describe('Post rules', () => {
     test('published posts cannot be edited or deleted, even by their author', async () => {
       for (const actor of [alice, bob]) {
         expect((await actor.api.from('posts').update({ caption: 'changed' }).eq('id', alicePhoto.id)).error?.code).toBe('42501');
-        expect((await actor.api.from('posts').delete().eq('id', alicePhoto.id)).error?.code).toBe('42501');
+        // Only moderators may delete others' posts, so for members the delete matches no rows.
+        expect((await actor.api.from('posts').delete().eq('id', alicePhoto.id).select()).data).toEqual([]);
       }
       const { data, error } = await bob.api.from('posts').select('caption').eq('id', alicePhoto.id).single();
       expect(error).toBeNull();
@@ -667,6 +668,27 @@ describe('Likes and comments', () => {
   test('denies anonymous like and comment reads', async () => {
     expect((await anonymous.from('likes').select('post_id')).error).not.toBeNull();
     expect((await anonymous.from('comments').select('id')).error).not.toBeNull();
+  });
+});
+
+describe('Reporting', () => {
+  test("a member reports another member's post once, and cannot read reports", async () => {
+    const { data: posts } = await bob.api.from('posts').select('id').eq('author_id', alice.id).limit(1);
+    const postId = posts![0].id;
+    expect((await bob.api.from('reports').insert({ post_id: postId, reason: 'Not food' })).error).toBeNull();
+    expect((await bob.api.from('reports').insert({ post_id: postId, reason: 'Again' })).error?.code).toBe('23505');
+    expect((await bob.api.from('reports').select('*')).data).toEqual([]);
+    expect((await bob.api.rpc('is_moderator')).data).toBe(false);
+  });
+
+  test('a member cannot report as someone else or remove a reported post', async () => {
+    const { data: posts } = await bob.api.from('posts').select('id').eq('author_id', alice.id).limit(1);
+    expect((await bob.api.from('reports').insert({ post_id: posts![0].id, reason: 'x', reporter_id: alice.id })).error).not.toBeNull();
+    expect((await bob.api.from('posts').delete().eq('id', posts![0].id).select()).data).toEqual([]);
+  });
+
+  test('denies anonymous reports', async () => {
+    expect((await anonymous.from('reports').insert({ post_id: crypto.randomUUID(), reason: 'x' })).error).not.toBeNull();
   });
 });
 
