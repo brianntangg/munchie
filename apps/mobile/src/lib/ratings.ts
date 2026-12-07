@@ -53,3 +53,36 @@ export async function loadAverage(menuItemId: string): Promise<{ average: number
   }
   return { average: count ? sum / count : null, count };
 }
+
+export type RatingSummary = { average: number; count: number };
+
+// "4.2 ★ (12)", or "No ratings yet" for a dish or hall nobody has rated.
+export function formatAverage(summary: RatingSummary | null | undefined): string {
+  if (!summary || !summary.count) return 'No ratings yet';
+  return `${summary.average.toFixed(1)} ★ (${summary.count})`;
+}
+
+type SummaryRow = { average: number | null; rating_count: number | null };
+const toSummaries = <K extends string>(rows: (SummaryRow & Record<K, string | null>)[], key: K) => {
+  const summaries: Record<string, RatingSummary> = {};
+  for (const row of rows) {
+    const id = row[key];
+    if (id && row.average !== null && row.rating_count) summaries[id] = { average: row.average, count: row.rating_count };
+  }
+  return summaries;
+};
+
+// Average and count for each of these dishes, in one query. Dishes nobody has rated are left out.
+export async function loadDishRatings(menuItemIds: string[]): Promise<Record<string, RatingSummary>> {
+  if (!menuItemIds.length) return {};
+  const { data, error } = await supabase.from('dish_ratings').select('menu_item_id, average, rating_count').in('menu_item_id', menuItemIds);
+  if (error) throw error;
+  return toSummaries(data ?? [], 'menu_item_id');
+}
+
+// Average and count for every dining hall, over all ratings of its dishes. Halls nobody has rated are left out.
+export async function loadHallRatings(): Promise<Record<string, RatingSummary>> {
+  const { data, error } = await supabase.from('hall_ratings').select('dining_hall_id, average, rating_count');
+  if (error) throw error;
+  return toSummaries(data ?? [], 'dining_hall_id');
+}

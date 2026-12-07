@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { isValidScore, loadAverage, loadMyRating, MAX_SCORE, MIN_SCORE, submitRating } from '../ratings';
+import { formatAverage, isValidScore, loadAverage, loadDishRatings, loadHallRatings, loadMyRating, MAX_SCORE, MIN_SCORE, submitRating } from '../ratings';
 
 // Replace the Supabase client with a fake whose responses each test controls.
 // Query methods record their arguments in mockQueryCall; awaiting a list query resolves to mockListResult(),
@@ -30,6 +30,7 @@ jest.mock('../supabase', () => {
   query.eq = record(query, 'eq');
   query.order = record(query, 'order');
   query.range = record(query, 'range');
+  query.in = record(query, 'in');
   query.update = record(updateQuery, 'update');
   return {
     supabase: {
@@ -202,5 +203,50 @@ describe('loadAverage', () => {
     const failed = { code: '08006', message: 'connection failure' };
     mockListResult.mockResolvedValueOnce({ data: scores(1000, 2), error: null }).mockResolvedValueOnce({ data: null, error: failed });
     await expect(loadAverage('dish-1')).rejects.toBe(failed);
+  });
+});
+
+describe('formatAverage', () => {
+  it('shows the average to one decimal place with the number of ratings', () => {
+    expect(formatAverage({ average: 4.1666, count: 12 })).toBe('4.2 ★ (12)');
+    expect(formatAverage({ average: 5, count: 1 })).toBe('5.0 ★ (1)');
+  });
+
+  it('says "No ratings yet" when nobody has rated', () => {
+    expect(formatAverage(undefined)).toBe('No ratings yet');
+    expect(formatAverage(null)).toBe('No ratings yet');
+    expect(formatAverage({ average: 0, count: 0 })).toBe('No ratings yet');
+  });
+});
+
+describe('loadDishRatings', () => {
+  it('reads every listed dish in one query, keyed by dish', async () => {
+    mockListResult.mockResolvedValue({ data: [{ menu_item_id: 'dish-1', average: 4.5, rating_count: 2 }, { menu_item_id: null, average: 3, rating_count: 1 }], error: null });
+    await expect(loadDishRatings(['dish-1', 'dish-2'])).resolves.toEqual({ 'dish-1': { average: 4.5, count: 2 } });
+    expect(mockQueryCall).toHaveBeenCalledWith('from', 'dish_ratings');
+    expect(mockQueryCall).toHaveBeenCalledWith('in', 'menu_item_id', ['dish-1', 'dish-2']);
+  });
+
+  it('skips the query when there are no dishes', async () => {
+    await expect(loadDishRatings([])).resolves.toEqual({});
+    expect(mockQueryCall).not.toHaveBeenCalled();
+  });
+
+  it('passes database errors through', async () => {
+    mockListResult.mockResolvedValue({ data: null, error: new Error('offline') });
+    await expect(loadDishRatings(['dish-1'])).rejects.toThrow('offline');
+  });
+});
+
+describe('loadHallRatings', () => {
+  it('returns each rated hall\'s average and count', async () => {
+    mockListResult.mockResolvedValue({ data: [{ dining_hall_id: 'hall-1', average: 3.67, rating_count: 3 }, { dining_hall_id: 'hall-2', average: null, rating_count: 0 }], error: null });
+    await expect(loadHallRatings()).resolves.toEqual({ 'hall-1': { average: 3.67, count: 3 } });
+    expect(mockQueryCall).toHaveBeenCalledWith('from', 'hall_ratings');
+  });
+
+  it('passes database errors through', async () => {
+    mockListResult.mockResolvedValue({ data: null, error: new Error('offline') });
+    await expect(loadHallRatings()).rejects.toThrow('offline');
   });
 });

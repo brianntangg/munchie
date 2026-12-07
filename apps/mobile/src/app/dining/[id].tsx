@@ -4,6 +4,7 @@ import { useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { Banner, Button, Card, LoadingSpinner } from '@/components/ui';
 import { Feed } from '@/components/Feed';
 import { groupMenuItemsByStation, loadMenuItems, type MenuStation } from '@/lib/menu';
+import { formatAverage, loadDishRatings, type RatingSummary } from '@/lib/ratings';
 import { message } from '@/lib/supabase';
 import { colors, radius, spacing, type } from '@/theme';
 
@@ -13,6 +14,8 @@ function HallMenu({ hallId }: { hallId: string }) {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(true);
   const [attempt, setAttempt] = useState(0);
+  // Dish averages are extra: if they fail to load, the menu still shows, just without them.
+  const [ratings, setRatings] = useState<Record<string, RatingSummary> | null>(null);
 
   useFocusEffect(useCallback(() => {
     let active = true;
@@ -23,6 +26,7 @@ function HallMenu({ hallId }: { hallId: string }) {
         if (!active) return;
         const next = groupMenuItemsByStation(items);
         setStations(next);
+        loadDishRatings(items.map((item) => item.id)).then((summaries) => { if (active) setRatings(summaries); }).catch(() => {});
         setExpanded({});
       })
       .catch((cause) => { if (active) setError(message(cause)); })
@@ -57,7 +61,10 @@ function HallMenu({ hallId }: { hallId: string }) {
             </View>
           </Pressable>
           {isExpanded ? <View style={{ paddingHorizontal: spacing.md }}>
-            {items.map((item) => <Text key={item.id} style={[type.body, { paddingVertical: spacing.xs }]}>{item.name}</Text>)}
+            {items.map((item) => <View key={item.id} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: spacing.sm, paddingVertical: spacing.xs }}>
+              <Text style={[type.body, { flex: 1 }]}>{item.name}</Text>
+              {ratings ? <Text style={type.caption}>{formatAverage(ratings[item.id])}</Text> : null}
+            </View>)}
           </View> : null}
         </View>;
       })
