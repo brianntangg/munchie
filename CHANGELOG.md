@@ -20,6 +20,7 @@ First production release, promoted from staging after the release candidate.
 - **Meal posting windows:** you can post to a hall while it is serving, or up to 30 minutes after it closes; closed halls show when they open (#32).
 - **Reporting and moderation:** report a post or comment with a reason; moderators review reports under Account and remove or keep the content (#37).
 - **Upload cleanup:** a daily job removes photos that never became part of a post (#38).
+- **Friends empty state:** members who follow no one see how to find people to follow, with a button to the feed; Friends offers Retry when it fails to load (#36).
 - Production now runs at <https://munchie.onrender.com>, with a separate staging environment.
 
 ### Fixed
