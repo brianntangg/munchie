@@ -220,21 +220,17 @@ describe('formatAverage', () => {
 });
 
 describe('loadDishRatings', () => {
-  it('reads every listed dish in one query, keyed by dish', async () => {
+  it("reads a hall's dishes in one query filtered by hall, keyed by dish", async () => {
     mockListResult.mockResolvedValue({ data: [{ menu_item_id: 'dish-1', average: 4.5, rating_count: 2 }, { menu_item_id: null, average: 3, rating_count: 1 }], error: null });
-    await expect(loadDishRatings(['dish-1', 'dish-2'])).resolves.toEqual({ 'dish-1': { average: 4.5, count: 2 } });
+    await expect(loadDishRatings('hall-1')).resolves.toEqual({ 'dish-1': { average: 4.5, count: 2 } });
     expect(mockQueryCall).toHaveBeenCalledWith('from', 'dish_ratings');
-    expect(mockQueryCall).toHaveBeenCalledWith('in', 'menu_item_id', ['dish-1', 'dish-2']);
-  });
-
-  it('skips the query when there are no dishes', async () => {
-    await expect(loadDishRatings([])).resolves.toEqual({});
-    expect(mockQueryCall).not.toHaveBeenCalled();
+    expect(mockQueryCall).toHaveBeenCalledWith('eq', 'dining_hall_id', 'hall-1');
+    expect(mockQueryCall).not.toHaveBeenCalledWith('in', expect.anything(), expect.anything());
   });
 
   it('passes database errors through', async () => {
     mockListResult.mockResolvedValue({ data: null, error: new Error('offline') });
-    await expect(loadDishRatings(['dish-1'])).rejects.toThrow('offline');
+    await expect(loadDishRatings('hall-1')).rejects.toThrow('offline');
   });
 });
 

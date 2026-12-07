@@ -72,10 +72,10 @@ const toSummaries = <K extends string>(rows: (SummaryRow & Record<K, string | nu
   return summaries;
 };
 
-// Average and count for each of these dishes, in one query. Dishes nobody has rated are left out.
-export async function loadDishRatings(menuItemIds: string[]): Promise<Record<string, RatingSummary>> {
-  if (!menuItemIds.length) return {};
-  const { data, error } = await supabase.from('dish_ratings').select('menu_item_id, average, rating_count').in('menu_item_id', menuItemIds);
+// Average and count for each dish a hall serves, in one query, keyed by dish. Dishes nobody has rated are left out.
+// Filters by hall rather than listing dish IDs, which would not fit in the URL for a large hall (review of #89).
+export async function loadDishRatings(hallId: string): Promise<Record<string, RatingSummary>> {
+  const { data, error } = await supabase.from('dish_ratings').select('menu_item_id, average, rating_count').eq('dining_hall_id', hallId);
   if (error) throw error;
   return toSummaries(data ?? [], 'menu_item_id');
 }

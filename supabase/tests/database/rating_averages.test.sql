@@ -2,7 +2,7 @@
 -- include a new or changed score at once, and only members can read them.
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(8);
+select plan(9);
 
 -- Fixtures, created as the table owner: three members, a new hall with two dishes.
 insert into auth.users(id, email, email_confirmed_at) values
@@ -31,6 +31,8 @@ select is((select rating_count from public.dish_ratings where menu_item_id = '97
   'A dish counts its ratings');
 select is((select count(*) from public.dish_ratings where menu_item_id = '97000000-0000-4000-8000-0000000000ff'), 0::bigint,
   'A dish nobody rated has no row');
+select is((select count(*) from public.dish_ratings where dining_hall_id = '97000000-0000-4000-8000-0000000000a1'), 2::bigint,
+  'A hall''s rated dishes can be read by hall');
 select is((select round(average::numeric, 2) from public.hall_ratings where dining_hall_id = '97000000-0000-4000-8000-0000000000a1'), 3.67,
   'A hall average covers every rating of every dish it serves');
 select is((select rating_count from public.hall_ratings where dining_hall_id = '97000000-0000-4000-8000-0000000000a1'), 3,
@@ -41,7 +43,7 @@ insert into public.ratings(menu_item_id, score) values ('97000000-0000-4000-8000
 select is((select average from public.dish_ratings where menu_item_id = '97000000-0000-4000-8000-0000000000d2'), 3.5::float8,
   'A new score shows in the average right away');
 
-select throws_ok($$insert into public.dish_ratings values ('97000000-0000-4000-8000-0000000000d1', 5, 1)$$,
+select throws_ok($$insert into public.dish_ratings values ('97000000-0000-4000-8000-0000000000d1', '97000000-0000-4000-8000-0000000000a1', 5, 1)$$,
   '55000', null, 'Members cannot write to the averages: they are computed, read-only views');
 
 reset role;

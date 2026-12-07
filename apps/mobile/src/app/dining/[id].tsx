@@ -26,7 +26,7 @@ function HallMenu({ hallId }: { hallId: string }) {
         if (!active) return;
         const next = groupMenuItemsByStation(items);
         setStations(next);
-        loadDishRatings(items.map((item) => item.id)).then((summaries) => { if (active) setRatings(summaries); }).catch(() => {});
+        loadDishRatings(hallId).then((summaries) => { if (active) setRatings(summaries); }).catch(() => {});
         setExpanded({});
       })
       .catch((cause) => { if (active) setError(message(cause)); })
