@@ -172,7 +172,8 @@ jobs:
     name: Verify production
     # Read-only checks on production. A failure opens an incident issue (the team's alert) and points to the rollback.
     needs: [check, production]
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.57's browsers do not support ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       issues: write
