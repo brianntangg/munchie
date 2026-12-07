@@ -31,7 +31,7 @@ Status reflects the `main` branch. Update this table as features land.
 | --- | --- | --- |
 | Photo posts | Camera or library photo, dining hall, and optional caption | Built |
 | Shared feed | Paginated feed of all members' posts, pull-to-refresh, and post detail pages | Built |
-| Automatic refresh | Feed reloads on its own when the app returns to the foreground | Planned |
+| Automatic refresh | Feed reloads on its own when the app returns to the foreground | Built: the feed on screen reloads when you come back to the app, if it was last loaded 30 seconds or more ago; pull to refresh and the Refresh button still work |
 | Edit and delete posts | Authors can correct or remove their own posts | Planned |
 | Likes and comments | React to and discuss other members' posts | Built: heart button and like count on every post; post detail lists comments oldest first, with a box to add one and Delete on your own |
 
