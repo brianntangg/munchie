@@ -215,6 +215,29 @@ describe('Ratings', () => {
   test('denies anonymous rating reads', async () => {
     expect((await anonymous.from('ratings').select('id')).error).not.toBeNull();
   });
+
+  test("a dish's average and count include every member's score", async () => {
+    const [{ data: scores }, { data: summary, error }] = await Promise.all([
+      bob.api.from('ratings').select('score').eq('menu_item_id', dish),
+      bob.api.from('dish_ratings').select('average, rating_count').eq('menu_item_id', dish).single(),
+    ]);
+    expect(error).toBeNull();
+    const all = (scores ?? []).map((row) => row.score);
+    expect(summary?.rating_count).toBe(all.length);
+    expect(summary?.average).toBeCloseTo(all.reduce((sum, score) => sum + score, 0) / all.length);
+  });
+
+  test("the dish's hall has an average too", async () => {
+    const { data: item } = await bob.api.from('menu_items').select('dining_hall_id').eq('id', dish).single();
+    const { data, error } = await bob.api.from('hall_ratings').select('average, rating_count').eq('dining_hall_id', item!.dining_hall_id).single();
+    expect(error).toBeNull();
+    expect(data?.rating_count).toBeGreaterThan(0);
+  });
+
+  test('denies anonymous average reads', async () => {
+    expect((await anonymous.from('dish_ratings').select('*')).error).not.toBeNull();
+    expect((await anonymous.from('hall_ratings').select('*')).error).not.toBeNull();
+  });
 });
 
 describe('Profile rules', () => {
