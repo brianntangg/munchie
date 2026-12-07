@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { loadPost, loadPosts, MAX_DISH_TEXT, MAX_PHOTOS, PAGE_SIZE, PhotosNotAttachedError, publishPost } from '../posts';
+import { CAPTION_MAX, deletePost, loadPost, loadPosts, MAX_DISH_TEXT, MAX_PHOTOS, onPostDeleted, PAGE_SIZE, PhotosNotAttachedError, publishPost, updateCaption } from '../posts';
 
 // Replace the Supabase client with a fake whose responses each test controls.
 // Query methods record their arguments in mockQueryCall and return the same chainable query;
@@ -20,7 +20,7 @@ jest.mock('../supabase', () => {
     upsert: (...args: unknown[]) => mockUpsert(...args),
     then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => mockListResult().then(resolve, reject),
   };
-  for (const method of ['select', 'order', 'limit', 'eq', 'or', 'in']) {
+  for (const method of ['select', 'order', 'limit', 'eq', 'or', 'in', 'update', 'delete']) {
     query[method] = (...args: unknown[]) => {
       mockQueryCall(method, ...args);
       return query;
@@ -445,5 +445,69 @@ describe('loadPost', () => {
     mockMaybeSingle.mockResolvedValue({ data: row('one'), error: null });
     mockCreateSignedUrls.mockResolvedValue({ data: null, error: photoError });
     await expect(loadPost('one')).rejects.toBe(photoError);
+  });
+});
+
+describe('updateCaption', () => {
+  it("saves the trimmed caption on the member's own post", async () => {
+    mockMaybeSingle.mockResolvedValue({ data: { caption: 'Better pasta' }, error: null });
+    await expect(updateCaption('post-1', '  Better pasta ')).resolves.toBe('Better pasta');
+    expect(queryCalls('update')).toEqual([[{ caption: 'Better pasta' }]]);
+    expect(queryCalls('eq')).toEqual([['id', 'post-1']]);
+  });
+
+  it('rejects a caption over the limit without calling the database', async () => {
+    await expect(updateCaption('post-1', 'x'.repeat(CAPTION_MAX + 1))).rejects.toThrow('up to 280 characters');
+    expect(queryCalls('update')).toEqual([]);
+  });
+
+  it("says so when the post is not the member's own", async () => {
+    await expect(updateCaption('post-1', 'Mine now')).rejects.toThrow('only edit your own posts');
+  });
+
+  it('passes database errors through', async () => {
+    mockMaybeSingle.mockResolvedValue({ data: null, error: new Error('offline') });
+    await expect(updateCaption('post-1', 'Hi')).rejects.toThrow('offline');
+  });
+});
+
+describe('deletePost', () => {
+  const photos = { data: [{ photo_path: 'user-1/post-1.jpg' }, { photo_path: 'user-1/photo-1.jpg' }], error: null };
+
+  it('deletes the post, then its photo files, and tells subscribed feeds', async () => {
+    mockListResult.mockResolvedValueOnce(photos).mockResolvedValueOnce({ data: [{ id: 'post-1' }], error: null });
+    mockRemove.mockResolvedValue({ error: null });
+    const deleted = jest.fn();
+    const stop = onPostDeleted(deleted);
+    await expect(deletePost('post-1')).resolves.toEqual({ photosRemoved: true });
+    stop();
+    expect(queryCalls('delete')).toHaveLength(1);
+    expect(mockRemove).toHaveBeenCalledWith(['user-1/post-1.jpg', 'user-1/photo-1.jpg']);
+    expect(deleted).toHaveBeenCalledWith('post-1');
+  });
+
+  it('reports a failed photo delete without failing, since the post is already gone', async () => {
+    mockListResult.mockResolvedValueOnce(photos).mockResolvedValueOnce({ data: [{ id: 'post-1' }], error: null });
+    mockRemove.mockResolvedValue({ error: new Error('storage down') });
+    await expect(deletePost('post-1')).resolves.toEqual({ photosRemoved: false });
+  });
+
+  it("refuses someone else's post and leaves storage alone", async () => {
+    mockListResult.mockResolvedValueOnce(photos).mockResolvedValueOnce({ data: [], error: null });
+    await expect(deletePost('post-1')).rejects.toThrow('only delete your own posts');
+    expect(mockRemove).not.toHaveBeenCalled();
+  });
+
+  it('passes lookup and delete errors through', async () => {
+    mockListResult.mockResolvedValueOnce({ data: null, error: new Error('lookup failed') });
+    await expect(deletePost('post-1')).rejects.toThrow('lookup failed');
+    mockListResult.mockResolvedValueOnce({ data: [], error: null }).mockResolvedValueOnce({ data: null, error: new Error('delete failed') });
+    await expect(deletePost('post-1')).rejects.toThrow('delete failed');
+  });
+
+  it('skips storage when the post had no photo rows', async () => {
+    mockListResult.mockResolvedValueOnce({ data: [], error: null }).mockResolvedValueOnce({ data: [{ id: 'post-1' }], error: null });
+    await expect(deletePost('post-1')).resolves.toEqual({ photosRemoved: true });
+    expect(mockRemove).not.toHaveBeenCalled();
   });
 });
