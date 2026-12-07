@@ -75,3 +75,13 @@ export function getHallStatus(week: WeekHours | undefined, now: Date, timeZone?:
 }
 
 export const hallStatus = (hours: unknown, now: Date = new Date()) => getHallStatus(parseHours(hours), now);
+
+// Whether a hall takes posts now: open, or closed less than `graceMinutes` ago (#32). The database applies the same
+// rule. A hall with no hours data is not blocked, since we cannot say it is closed.
+export function canPostAt(week: WeekHours | undefined, now: Date, graceMinutes: number, timeZone?: string): boolean {
+  if (!week) return true;
+  const { day, minutes } = campusClock(now, timeZone);
+  for (const [, close] of week[(day + 6) % 7]) if (close + graceMinutes > 1440 && minutes < close + graceMinutes - 1440) return true;
+  for (const [open, close] of week[day]) if (minutes >= open && minutes < close + graceMinutes) return true;
+  return false;
+}
