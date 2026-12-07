@@ -12,6 +12,7 @@ jest.mock('@supabase/supabase-js', () => ({ createClient: (...args: unknown[]) =
 const originalEnv = process.env;
 afterEach(() => {
   process.env = originalEnv;
+  delete (globalThis as { __MUNCHIE_CONFIG__?: unknown }).__MUNCHIE_CONFIG__;
   mockCreateClient.mockClear();
 });
 
@@ -38,6 +39,20 @@ describe('Supabase configuration', () => {
     const { isConfigured } = loadWithEnv(undefined, undefined);
     expect(isConfigured).toBe(false);
     expect(mockCreateClient.mock.calls[0].slice(0, 2)).toEqual(['http://127.0.0.1:54321', 'not-configured']);
+  });
+
+  it('prefers the runtime config the web server injects over build-time variables', () => {
+    Object.assign(globalThis, { __MUNCHIE_CONFIG__: { supabaseUrl: 'https://staging.supabase.co', supabasePublishableKey: 'staging-key', environment: 'staging' } });
+    const { isConfigured, runtimeConfig } = loadWithEnv('https://project.supabase.co', 'publishable-key');
+    expect(isConfigured).toBe(true);
+    expect(runtimeConfig.environment).toBe('staging');
+    expect(mockCreateClient.mock.calls[0].slice(0, 2)).toEqual(['https://staging.supabase.co', 'staging-key']);
+  });
+
+  it('falls back to build-time variables when the runtime config is empty', () => {
+    Object.assign(globalThis, { __MUNCHIE_CONFIG__: { supabaseUrl: '', supabasePublishableKey: '' } });
+    loadWithEnv('https://project.supabase.co', 'publishable-key');
+    expect(mockCreateClient.mock.calls[0].slice(0, 2)).toEqual(['https://project.supabase.co', 'publishable-key']);
   });
 
   it('is not configured when only the URL is set', () => {

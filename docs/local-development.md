@@ -1,5 +1,9 @@
 # Local development
 
+> **Just want to run it?** `cp .env.example .env && docker compose up --build` from the repository root starts the
+> whole system (app at <http://localhost:8080>, sign-in codes at <http://localhost:54324>); see the
+> [README](../README.md#run-it-locally-one-command). This guide is for developing with Expo's live reload.
+
 ## First checkout or pull
 
 Install Node.js 24 (also used by CI), npm, and
