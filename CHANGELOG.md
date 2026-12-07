@@ -17,6 +17,9 @@ First production release, promoted from staging after the release candidate.
 - **Average ratings:** each hall on the Dining tab and each dish in a hall's menu shows its average, such as "4.2 ★ (12)", or "No ratings yet" (#30).
 - **Edit your display name** from the Account screen; your posts and the header show the new name straight away (#33).
 - **Edit or delete your own posts:** change a post's caption, or delete the post along with its photos, likes and comments, from the post's page (#34).
+- **Meal posting windows:** you can post to a hall while it is serving, or up to 30 minutes after it closes; closed halls show when they open (#32).
+- **Reporting and moderation:** report a post or comment with a reason; moderators review reports under Account and remove or keep the content (#37).
+- **Upload cleanup:** a daily job removes photos that never became part of a post (#38).
 - Production now runs at <https://munchie.onrender.com>, with a separate staging environment.
 
 ### Fixed
@@ -26,7 +29,7 @@ First production release, promoted from staging after the release candidate.
 ### Known issues
 
 - Free hosting sleeps when idle, so the first visit after a quiet period can take up to a minute.
-- Posting is not limited to a hall's meal times yet (#32), and there is no reporting or moderation of posts (#37).
+- Posting is limited to meal times in production only; staging allows posting at any hour so the automated tests can run.
 - Sign-in requires a `@vanderbilt.edu` address; graders sign in with their own Vanderbilt email (see the README).
 - One accepted dependency advisory remains until the Expo SDK 58 upgrade (DEBT-01 in `docs/security/debt-register.md`).
 
