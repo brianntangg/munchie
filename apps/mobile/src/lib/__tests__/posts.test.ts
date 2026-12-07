@@ -476,7 +476,7 @@ describe('deletePost', () => {
 
   it('deletes the post, then its photo files, and tells subscribed feeds', async () => {
     mockListResult.mockResolvedValueOnce(photos).mockResolvedValueOnce({ data: [{ id: 'post-1' }], error: null });
-    mockRemove.mockResolvedValue({ error: null });
+    mockRemove.mockResolvedValue({ data: [{ name: 'user-1/post-1.jpg' }, { name: 'user-1/photo-1.jpg' }], error: null });
     const deleted = jest.fn();
     const stop = onPostDeleted(deleted);
     await expect(deletePost('post-1')).resolves.toEqual({ photosRemoved: true });
@@ -489,6 +489,12 @@ describe('deletePost', () => {
   it('reports a failed photo delete without failing, since the post is already gone', async () => {
     mockListResult.mockResolvedValueOnce(photos).mockResolvedValueOnce({ data: [{ id: 'post-1' }], error: null });
     mockRemove.mockResolvedValue({ error: new Error('storage down') });
+    await expect(deletePost('post-1')).resolves.toEqual({ photosRemoved: false });
+  });
+
+  it('reports photos that storage silently skipped, such as files a policy blocked', async () => {
+    mockListResult.mockResolvedValueOnce(photos).mockResolvedValueOnce({ data: [{ id: 'post-1' }], error: null });
+    mockRemove.mockResolvedValue({ data: [{ name: 'user-1/post-1.jpg' }], error: null });
     await expect(deletePost('post-1')).resolves.toEqual({ photosRemoved: false });
   });
 

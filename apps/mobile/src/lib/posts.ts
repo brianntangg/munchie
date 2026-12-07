@@ -161,6 +161,7 @@ export async function deletePost(id: string): Promise<{ photosRemoved: boolean }
   for (const listener of deletedListeners) listener(id);
   const paths = (photos ?? []).map((photo) => photo.photo_path);
   if (!paths.length) return { photosRemoved: true };
-  const { error: storageError } = await supabase.storage.from('food-photos').remove(paths);
-  return { photosRemoved: !storageError };
+  // Storage policies that block a file don't raise an error; the file is just left out of `data`.
+  const { data: removed, error: storageError } = await supabase.storage.from('food-photos').remove(paths);
+  return { photosRemoved: !storageError && removed?.length === paths.length };
 }
