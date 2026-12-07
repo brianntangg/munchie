@@ -15,6 +15,7 @@ tab. Start the web app and enable Chrome's
 | Login | Request a code for `alice@vanderbilt.edu`, retrieve it at localhost:54324, and verify | Campus email-code flow |
 | Profile | Choose a display name for a new account | Profile stored in the database |
 | Feed | Browse posts or explain the empty state | Shared dining feed |
+| Auto refresh | Open the Feed, then leave the app (home screen on a phone, or another browser tab on web) for at least 30 seconds while a second account posts. Come back without pulling down | The feed reloads by itself and shows the new post; coming back within 30 seconds does not reload |
 | Post | Choose a file, select a hall, add a caption, submit | Actual photo storage and post creation |
 | Dining | Open that hall and the meal detail | Hall filtering and detail navigation |
 | Account | Show your name and posts | Current user's profile and author filter |

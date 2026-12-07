@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { ActivityIndicator, AppState, FlatList, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Button, ErrorText, styles } from './form-ui';
 import { PostCard } from './PostCard';
@@ -9,6 +9,7 @@ import { message } from '../lib/supabase';
 import { loadPosts, onPostDeleted, PAGE_SIZE, type FeedPost } from '../lib/posts';
 import { loadLikes, type LikeSummary } from '../lib/likes';
 import { useAuth } from '../lib/auth';
+import { shouldRefreshOnReturn } from '../lib/feed-refresh';
 
 export function Feed({ hallId, authorId, authorIds, refreshFilter, title = 'Feed', header, edges = ['top'] }: { hallId?: string; authorId?: string; authorIds?: string[]; refreshFilter?: () => Promise<string[] | void>; title?: string; header?: ReactNode; edges?: ('top' | 'bottom')[] }) {
   const [posts, setPosts] = useState<FeedPost[]>([]);
@@ -32,19 +33,26 @@ export function Feed({ hallId, authorId, authorIds, refreshFilter, title = 'Feed
   // A post deleted anywhere disappears from this list at once, without waiting for a refresh.
   useEffect(() => onPostDeleted((id) => setPosts((current) => current.filter((post) => post.id !== id))), []);
   const pending = useRef(false);
+  // When the feed last loaded, so returning to the app reloads it only if it may be stale.
+  const lastLoadedAt = useRef<number | null>(null);
   const refresh = useCallback(async () => {
     const version = ++request.current;
     pending.current = true; setRefreshing(true); setLoadingMore(false); setError('');
     try {
       const refreshedAuthorIds = await refreshFilter?.();
       const next = await loadPosts(undefined, { hallId, authorId, authorIds: refreshedAuthorIds ?? authorIds });
-      if (version === request.current) { setPosts(next); setHasMore(next.length === PAGE_SIZE); fetchLikes(next, true); }
+      if (version === request.current) { setPosts(next); setHasMore(next.length === PAGE_SIZE); fetchLikes(next, true); lastLoadedAt.current = Date.now(); }
     } catch (error) { if (version === request.current) setError(message(error)); }
     finally { if (version === request.current) { pending.current = false; setRefreshing(false); } }
   }, [hallId, authorId, authorIds, refreshFilter, fetchLikes]);
+  // Load on focus, and reload when the app comes back to the foreground while this feed is on screen. Only the focused
+  // feed listens, so the other tabs' feeds don't all reload at once.
   useFocusEffect(useCallback(() => {
     void refresh();
-    return () => { request.current++; pending.current = false; };
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active' && !pending.current && shouldRefreshOnReturn(lastLoadedAt.current, Date.now())) void refresh();
+    });
+    return () => { request.current++; pending.current = false; subscription.remove(); };
   }, [refresh]));
   async function more() {
     if (pending.current || !hasMore || !posts.length) return;
