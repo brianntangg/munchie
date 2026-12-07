@@ -46,3 +46,18 @@ Each check fails on `main` before the fix and passes after it:
 - **npm audit step:** `main`'s lock file has 7 High advisories, so it fails; with #63's lock file it passes.
 - **Semgrep step:** `main`'s `ci.yml` has the shell-injection pattern, so it fails; with #63 it passes.
 - **Pin check step:** reports `actions/checkout@v4` and the other tags on `main` (exit 1); with #63 it passes.
+
+## Re-scan, Sprint 5 (12/7/2026)
+
+New advisories published after #63 started failing the Security scan on every pull request (#79, #81):
+
+| Result | Severity | Triage | Action |
+| --- | --- | --- | --- |
+| `cross-spawn` GHSA-ghv9-86vm-4v8m, GHSA-m6qr-m48x-3xhh, GHSA-w3gc-668g-rf8f (via `@expo/cli`) | Critical | True positive | `npm audit fix` moved it to 7.1.2 |
+| `ws` GHSA-37g9-w4hg-h9qr (via `expo`, React Native dev tools) | High | True positive | `npm audit fix` moved it to 7.5.14 / 8.23.1 |
+| `node-forge` GHSA-w73w-hhm4-q25p | High | True positive | `npm audit fix` |
+| `decode-uri-component` GHSA-vcc3-ghjq-m6fr | Moderate | Accepted (doesn't block) | Same package as DEBT-01, fixed by the same Expo SDK 58 upgrade |
+| `decode-uri-component` GHSA-qr28-fpjm-wq7f | High | Accepted, DEBT-01 | Unchanged, still allowlisted |
+
+Lock file only; `package.json` is unchanged. Lint, typecheck and all unit tests pass, and `npm audit --omit=dev` now
+reports only the allowlisted DEBT-01 advisory at High or above.
