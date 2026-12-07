@@ -1,6 +1,6 @@
 # Sending sign-in codes to real email addresses
 
-The hosted project behind <https://brianntangg.github.io/munchie> sends sign-in
+The production project behind <https://munchie.onrender.com> sends sign-in
 codes through Gmail SMTP from a dedicated Munchie Gmail account. Local Supabase
 still captures email at http://localhost:54324 and never sends to real mailboxes.
 

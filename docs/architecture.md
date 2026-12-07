@@ -125,16 +125,16 @@ See [Supabase's migration guide](https://supabase.com/docs/guides/local-developm
 
 ## Hosted development
 
-The web app is hosted at <https://brianntangg.github.io/munchie>, backed by a
-hosted Supabase project. CI deploys it on every merge to `main` (see the
-[pipeline](pipeline.md#continuous-delivery)). The app reads the project URL and
-publishable key from the repository Actions variables `EXPO_PUBLIC_SUPABASE_URL`
-and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`.
+The web app runs as a container on two environments, each with its own hosted Supabase project: staging,
+deployed on every merge to `main`, and production (<https://munchie.onrender.com>), deployed by promoting a
+release (see the [pipeline](pipeline.md), [deployment](ops/deployment.md) and [runbook](ops/RUNBOOK.md)).
+The web server injects each environment's Supabase URL and publishable key at runtime; Expo builds read
+`EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY` instead.
 
-The hosted database holds only real data. Keep it that way:
+The production database holds only real data. Keep it that way:
 
-- CI applies migrations to the hosted database on every merge to `main`, before
-  the site deploys. Do not push migrations by hand, and never run
+- CI applies migrations to staging on every merge to `main` and to production on each release, before the
+  new image deploys. Do not push migrations by hand, and never run
   `supabase db push --include-seed` or `supabase db reset --linked`; `seed.sql`
   holds demo dishes for local development only.
 - Do not change the hosted schema in the dashboard. Migrations are the only source
@@ -158,11 +158,8 @@ To set up a new hosted project (for example, a fresh copy for another team):
 6. Set the app's URL and publishable key to that hosted project, restart Expo,
    and repeat the two-user acceptance flow with real campus mailboxes.
 
-7. Set the repository variables above and enable GitHub Pages with the source
-   **GitHub Actions**.
-8. Create the `production` environment and its secrets so CI can apply migrations
-   (see [hosted migrations](pipeline.md#hosted-migrations)); the next merge to
-   `main` migrates the database and deploys the site.
+7. Create the GitHub environment and Render service for it, with the secrets and variables in the
+   [runbook](ops/RUNBOOK.md#configuration-and-secrets).
 
 Local accounts and photos do not automatically transfer to the hosted project.
 Use the manual checklist for a hosted demo.

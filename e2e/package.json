@@ -7,7 +7,8 @@
   "scripts": {
     "smoke": "playwright test",
     "smoke:read-only": "playwright test --grep-invert @writes",
-    "seed:account": "node seed-smoke-account.mjs"
+    "seed:account": "node seed-smoke-account.mjs",
+    "screenshots": "playwright test --config screenshots.config.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.57.0"
