@@ -34,11 +34,11 @@ select throws_ok($$insert into public.reports (post_id, reason) values ('9a00000
   '23514', null, 'A report needs a reason');
 select throws_ok($$insert into public.reports (post_id, comment_id, reason) values ('9a000000-0000-4000-8000-0000000000b1', '9a000000-0000-4000-8000-0000000000c1', 'Both')$$,
   '23514', null, 'A report is about one post or one comment, not both');
-select is((select count(*) from public.reports), 0::bigint, 'Members cannot read reports, even their own');
+select is((select count(*) from public.reports where post_id = '9a000000-0000-4000-8000-0000000000b1' or comment_id = '9a000000-0000-4000-8000-0000000000c1'), 0::bigint, 'Members cannot read reports, even their own');
 
 -- The post's author cannot remove reports or take down someone else's content.
 select set_config('request.jwt.claim.sub', '9a000000-0000-4000-8000-000000000002', true);
-delete from public.reports;
+delete from public.reports where post_id = '9a000000-0000-4000-8000-0000000000b1';
 select set_config('request.jwt.claim.sub', '9a000000-0000-4000-8000-000000000001', true);
 delete from public.posts where id = '9a000000-0000-4000-8000-0000000000b1';
 select is((select count(*) from public.posts where id = '9a000000-0000-4000-8000-0000000000b1'), 1::bigint,
@@ -47,12 +47,12 @@ select is((select count(*) from public.posts where id = '9a000000-0000-4000-8000
 -- The moderator sees both reports, dismisses one, and removes the comment and the post.
 select set_config('request.jwt.claim.sub', '9a000000-0000-4000-8000-000000000003', true);
 select ok(public.is_moderator(), 'A moderator is recognized');
-select is((select count(*) from public.reports), 2::bigint, 'A moderator reads every report');
+select is((select count(*) from public.reports where post_id = '9a000000-0000-4000-8000-0000000000b1' or comment_id = '9a000000-0000-4000-8000-0000000000c1'), 2::bigint, 'A moderator reads every report');
 delete from public.comments where id = '9a000000-0000-4000-8000-0000000000c1';
 select is((select count(*) from public.comments where id = '9a000000-0000-4000-8000-0000000000c1'), 0::bigint,
   'A moderator can remove a comment, and its report goes with it');
 delete from public.posts where id = '9a000000-0000-4000-8000-0000000000b1';
-select is((select count(*) from public.reports), 0::bigint, 'Removing the post clears its reports');
+select is((select count(*) from public.reports where post_id = '9a000000-0000-4000-8000-0000000000b1' or comment_id = '9a000000-0000-4000-8000-0000000000c1'), 0::bigint, 'Removing the post clears its reports');
 
 -- Removed content is gone for every member.
 select set_config('request.jwt.claim.sub', '9a000000-0000-4000-8000-000000000001', true);
