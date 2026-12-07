@@ -1,10 +1,10 @@
 name: Mobile CI
 
 on:
-  # Pull requests run CI once; pushes run it only after merging to main or tagging a sprint (e.g. sprint3).
+  # Pull requests run CI once; a merge to main also builds, pushes and deploys to staging.
+  # Production releases are a separate workflow (release.yml), started by a v* tag.
   push:
     branches: [main]
-    tags: ['sprint*']
   pull_request:
   workflow_dispatch:
 
@@ -13,9 +13,11 @@ permissions:
   contents: read
 
 # Stages run in order and stop at the first failure:
-# install -> lint -> typecheck -> unit tests (coverage gate) -> integration tests -> coverage report -> build
-#   -> migrate hosted database -> deploy to Pages (main only) / release (tags only).
-# The scraper checks and the security scan run alongside, and the build waits for them too.
+# install -> lint -> typecheck -> unit tests (coverage gate) -> integration tests -> coverage report
+#   -> container image (built on every PR; pushed to GHCR on main)
+#   -> staging: migrate staging database -> deploy the image -> smoke tests (main only).
+# The scraper checks, web server tests and the security scan run alongside, and the image waits for them too.
+# A green staging smoke run is what release.yml requires before it promotes the same image to production.
 # Third-party actions are pinned to commit SHAs; Dependabot (.github/dependabot.yml) proposes updates.
 jobs:
   typecheck:
@@ -233,16 +235,168 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
           cat "$GITHUB_STEP_SUMMARY"
 
-  build:
-    name: Build web artifact
-    # Runs after a merge to main or a sprint tag, once every check has passed.
-    if: github.event_name == 'push'
-    needs: [coverage, scraper, security]
+  server:
+    name: Web server tests
     runs-on: ubuntu-latest
 
     defaults:
       run:
-        working-directory: apps/mobile
+        working-directory: server
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+
+      - name: Unit tests (health, logs, static files)
+        # Node's built-in runner; fails below 90% line coverage of lib.mjs. The server has no dependencies to install.
+        run: npm test
+
+  image:
+    name: Build container image
+    # Every pull request builds the image, so a broken Dockerfile fails the check. Merges to main also push it.
+    needs: [coverage, scraper, security, server]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      digest: ${{ steps.build.outputs.digest }}
+      version: ${{ steps.version.outputs.version }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Read version
+        # VERSION holds the next release (semantic versioning); /health reports it.
+        id: version
+        run: echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Build (and push on main)
+        id: build
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          # Pull requests load the image locally for the checks below instead of pushing it.
+          load: ${{ github.event_name == 'pull_request' }}
+          # Tagged with the full commit SHA; release.yml adds the version tag to this same image later.
+          tags: |
+            ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
+            ghcr.io/${{ github.repository }}:main
+          build-args: |
+            APP_VERSION=${{ steps.version.outputs.version }}
+            GIT_SHA=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Check the image
+        # Runs as a non-root user, carries no npm or source maps, and serves /health.
+        if: github.event_name == 'pull_request'
+        env:
+          IMAGE: ghcr.io/${{ github.repository }}:sha-${{ github.sha }}
+        run: |
+          test "$(docker run --rm "$IMAGE" id -u)" != "0" || { echo "::error::The image runs as root"; exit 1; }
+          if docker run --rm "$IMAGE" sh -c 'command -v npm'; then echo "::error::npm is in the runtime image"; exit 1; fi
+          test "$(docker run --rm "$IMAGE" sh -c 'find /srv/web -name "*.map" | wc -l')" = "0" || { echo "::error::Source maps in the image"; exit 1; }
+          docker run -d --name web -p 8080:8080 "$IMAGE"
+          sleep 2
+          # No database is configured here, so /health answers 503 "unreachable"; it must still answer with the commit.
+          curl -s http://127.0.0.1:8080/health | jq -e --arg c "$GITHUB_SHA" '.commit == $c'
+          curl -sf http://127.0.0.1:8080/ | grep -q __MUNCHIE_CONFIG__
+          docker logs web | head -1 | jq -e '.level == "info" and .msg == "listening"'
+          docker image ls "$IMAGE" --format 'Image size: {{.Size}}' >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-staging:
+    name: Deploy to staging
+    # Every merge to main: migrate the staging database, then run the image built above on staging.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: image
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.APP_URL }}
+    concurrency:
+      group: staging
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
+      RENDER_DEPLOY_HOOK: ${{ secrets.RENDER_DEPLOY_HOOK }}
+      APP_URL: ${{ vars.APP_URL }}
+      IMAGE: ghcr.io/${{ github.repository }}@${{ needs.image.outputs.digest }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Check staging settings
+        run: |
+          missing=0
+          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF RENDER_DEPLOY_HOOK APP_URL; do
+            if [ -z "${!name}" ]; then echo "::error::$name is not set in the staging environment (see docs/ops/RUNBOOK.md)."; missing=1; fi
+          done
+          exit $missing
+
+      - name: Set up Supabase CLI
+        uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
+        with:
+          version: 2.120.0
+
+      - name: Migrate the staging database
+        # Staging also gets seed.sql (demo menu items). Production never does.
+        run: |
+          supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
+          supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD"
+          supabase db push --yes --include-seed --password "$SUPABASE_DB_PASSWORD"
+
+      - name: Seed the smoke-test account
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          APP_ENV: staging
+        run: node e2e/seed-smoke-account.mjs
+
+      - name: Deploy the image
+        run: |
+          echo "Deploying $IMAGE"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -X POST --get --data-urlencode "imgURL=$IMAGE" "$RENDER_DEPLOY_HOOK")
+          [ "$code" -lt 300 ] || { echo "::error::Render deploy hook returned HTTP $code"; exit 1; }
+
+      - name: Wait for staging to run this commit
+        run: scripts/wait-for-deploy.sh "$APP_URL" "$GITHUB_SHA"
+
+  smoke-staging:
+    name: Smoke tests (staging)
+    # A failure here marks the run failed, and release.yml refuses to promote this commit.
+    needs: deploy-staging
+    runs-on: ubuntu-latest
+    environment:
+      name: staging
+      url: ${{ vars.APP_URL }}
+
+    defaults:
+      run:
+        working-directory: e2e
 
     steps:
       - name: Check out repository
@@ -253,153 +407,28 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: apps/mobile/package-lock.json
+          cache-dependency-path: e2e/package-lock.json
 
-      - name: Install dependencies
-        run: npm ci
+      - name: Install Playwright
+        run: npm ci && npx playwright install --with-deps chromium
 
-      - name: Set up Supabase CLI
-        if: vars.EXPO_PUBLIC_SUPABASE_URL == ''
-        uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
-        with:
-          version: 2.120.0
-
-      - name: Point the build at Supabase
-        # Uses the repository variables when a hosted project is configured; otherwise the local Supabase
-        # defaults, so the build runs against `npx supabase start` on any machine. Both values are public.
+      - name: Run smoke tests against staging
         env:
-          HOSTED_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
-          HOSTED_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY }}
-        run: |
-          if [ -n "$HOSTED_URL" ]; then
-            API_URL="$HOSTED_URL" PUBLISHABLE_KEY="$HOSTED_KEY"
-          else
-            (cd ../.. && supabase start -x realtime,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor)
-            eval "$(cd ../.. && supabase status -o env)"
-          fi
-          printf 'EXPO_PUBLIC_SUPABASE_URL=%s\nEXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$API_URL" "$PUBLISHABLE_KEY" > .env.local
-          echo "Building against $API_URL"
+          BASE_URL: ${{ vars.APP_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
+          SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
+          EXPECTED_COMMIT: ${{ github.sha }}
+        run: npm run smoke
 
-      - name: Export web build
-        run: |
-          npx expo export --platform web
-          # Static hosts serve 404.html for unknown paths, so deep links load the app.
-          cp dist/index.html dist/404.html
-
-      - name: Upload build artifact
+      - name: Save the smoke test report
+        if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: munchie-web-${{ github.ref_type == 'tag' && github.ref_name || github.sha }}
-          path: apps/mobile/dist
-          retention-days: 90
-
-      - name: Export GitHub Pages build
-        # Only once a hosted project is configured; the site is served from /munchie.
-        if: vars.EXPO_PUBLIC_SUPABASE_URL != ''
-        run: |
-          EXPO_BASE_URL=/munchie npx expo export --platform web --output-dir dist-pages
-          cp dist-pages/index.html dist-pages/404.html
-
-      - name: Upload GitHub Pages artifact
-        if: vars.EXPO_PUBLIC_SUPABASE_URL != ''
-        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3.0.1
-        with:
-          path: apps/mobile/dist-pages
-
-  migrate:
-    name: Migrate hosted database
-    # Applies new migrations before the site deploys, so the deployed app never queries tables or columns
-    # that do not exist yet. If a migration fails, the deploy is skipped and the old site keeps running.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.EXPO_PUBLIC_SUPABASE_URL != ''
-    needs: build
-    runs-on: ubuntu-latest
-    # Hosted credentials live in the production environment, which only accepts main,
-    # so pull request runs cannot read them.
-    environment: production
-    # One migration run at a time. A later run applies every pending migration, so a queued run never misses one.
-    concurrency:
-      group: hosted-database
-      cancel-in-progress: false
-    env:
-      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
-      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
-      SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Check hosted credentials
-        run: |
-          missing=0
-          for name in SUPABASE_ACCESS_TOKEN SUPABASE_DB_PASSWORD SUPABASE_PROJECT_REF; do
-            if [ -z "${!name}" ]; then echo "::error::$name is not set in the production environment (see docs/pipeline.md)."; missing=1; fi
-          done
-          exit $missing
-
-      - name: Set up Supabase CLI
-        uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb # v1.7.3
-        with:
-          version: 2.120.0
-
-      - name: Link hosted project
-        run: supabase link --project-ref "$SUPABASE_PROJECT_REF" --password "$SUPABASE_DB_PASSWORD"
-
-      - name: List pending migrations
-        run: supabase db push --dry-run --password "$SUPABASE_DB_PASSWORD"
-
-      - name: Apply migrations
-        # Never --include-seed: seed.sql holds demo data for local development only.
-        run: supabase db push --yes --password "$SUPABASE_DB_PASSWORD"
-
-  deploy:
-    name: Deploy to GitHub Pages
-    # The github-pages environment only accepts main, so tag runs skip this.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.EXPO_PUBLIC_SUPABASE_URL != ''
-    needs: [build, migrate]
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-
-    steps:
-      - name: Deploy
-        id: deployment
-        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4.0.5
-
-  release:
-    name: Publish release
-    if: github.ref_type == 'tag'
-    needs: build
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Check out repository
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-
-      - name: Download build artifact
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: munchie-web-${{ github.ref_name }}
-          path: dist
-
-      - name: Create GitHub release
-        # The tag name is passed through an environment variable, never pasted into the script, so a tag name
-        # containing shell syntax cannot run commands (flagged by Semgrep run-shell-injection).
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ github.ref_name }}
-        run: |
-          (cd dist && zip -qr "../munchie-web-$TAG.zip" .)
-          # Name the release after the tagged commit's first line, e.g. "Munchie sprint4: Add likes and comments".
-          # Read from the checked-out commit, so manual runs (where head_commit is empty) get a title too.
-          SUMMARY="$(git log -1 --format=%s)"
-          gh release create "$TAG" "munchie-web-$TAG.zip" --title "Munchie $TAG: $SUMMARY" --generate-notes
+          name: smoke-report-staging-${{ github.sha }}
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          retention-days: 30
