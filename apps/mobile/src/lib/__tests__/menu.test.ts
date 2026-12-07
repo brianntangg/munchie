@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { exactDish, labelTypedDishes, loadMenuItems, loadPopularDishes, POPULAR_FETCH, starterDishes, suggestDishes, SUGGESTION_COUNT, type MenuItem } from '../menu';
+import { exactDish, groupMenuItemsByStation, labelTypedDishes, loadMenuItems, loadPopularDishes, POPULAR_FETCH, starterDishes, suggestDishes, SUGGESTION_COUNT, type MenuItem } from '../menu';
 
 // Replace the Supabase client with a fake whose responses each test controls.
 // Query methods record their arguments in mockQueryCall; awaiting a list query resolves to mockListResult().
@@ -46,6 +46,27 @@ describe('loadMenuItems', () => {
     const failure = new Error('permission denied');
     mockListResult.mockResolvedValue({ data: null, error: failure });
     await expect(loadMenuItems('hall-1')).rejects.toBe(failure);
+  });
+});
+
+describe('groupMenuItemsByStation', () => {
+  it('groups dishes by trimmed station, sorts dishes and stations, and puts uncategorized dishes last', () => {
+    const items = [
+      dish('1', 'Ziti', 'Pasta'),
+      dish('2', 'Apple Pie', ' Bakery '),
+      dish('3', 'Mac and Cheese', 'Pasta'),
+      dish('4', 'Side Salad'),
+      dish('5', 'Brownie', 'Bakery'),
+    ];
+    expect(groupMenuItemsByStation(items)).toEqual([
+      { station: 'Bakery', items: [items[1], items[4]] },
+      { station: 'Pasta', items: [items[2], items[0]] },
+      { station: 'Other', items: [items[3]] },
+    ]);
+  });
+
+  it('returns no stations for an empty menu', () => {
+    expect(groupMenuItemsByStation([])).toEqual([]);
   });
 });
 
