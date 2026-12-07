@@ -76,11 +76,12 @@ pre-release, but never deployed to production.
 - **Branch protection on `main`:** a pull request with one teammate's approval (stale approvals dismissed), every
   check green on an up-to-date branch (including **Security scan**, **Web server tests** and
   **Build container image**), resolved conversations, no force pushes, same rules for admins.
-- **Tags:** a ruleset lets only maintainers create, move or delete `v*` tags, and `release.yml` refuses a tag whose
-  commit is not on `main`.
+- **Tags:** a ruleset ("Release tags") stops anyone but repository admins from moving or deleting a `v*` tag once
+  it exists, and `release.yml` refuses a tag whose commit is not on `main`.
 - **Environments** (**Settings → Environments**):
   - `staging` accepts deployments only from `main`.
-  - `production` accepts deployments only from `v*` tags and requires a reviewer from the team.
+  - `production` accepts deployments only from `v*` tags (releases) and `main` (the rollback and menu-sync
+    workflows), and requires a reviewer from the team.
   - Each has its own secrets ([runbook](ops/RUNBOOK.md#configuration-and-secrets)); pull request runs can read neither.
 
 ## Walkthrough: red, green, deploy

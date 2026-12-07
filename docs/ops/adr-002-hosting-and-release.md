@@ -39,8 +39,8 @@ is the web front end, so "the application container" is the web app plus a small
   Migrations run in the pipeline with `supabase db push` before each deploy: staging with `--include-seed`
   (demo menu items) plus a smoke-test account, production never seeded.
 - **Promotion gate:** `release.yml` runs on a `v*` tag, refuses a commit without a green staging smoke run, and the
-  `production` GitHub Environment requires a team reviewer's approval (available on our public repository). Tag
-  creation is limited to maintainers by a ruleset, and the workflow refuses tags not on `main`.
+  `production` GitHub Environment requires a team reviewer's approval (available on our public repository). A ruleset
+  stops release tags from being moved or deleted, and the workflow refuses tags not on `main`.
 - **Split:** the parts we run (web app and server) are containerized. Supabase stays managed; for local
   development `docker-compose.yml` runs the equivalent open-source services (Postgres, GoTrue, PostgREST, Storage,
   Mailpit) so the whole system still starts with one command.

@@ -5,7 +5,8 @@ name: Release
 #   v1.0.0-rc1 (has a "-"): release candidate. Checks staging, publishes a pre-release; production is untouched.
 #   v1.0.0:                 checks staging, waits for a required reviewer (production environment), migrates the
 #                           production database, deploys, verifies production, publishes the GitHub Release.
-# Tags can only be created from commits on main (tag ruleset), and the production environment accepts only v* tags.
+# The check job refuses tags whose commit is not on main, a ruleset stops release tags from being moved or deleted,
+# and the production environment only accepts v* tags (and main, for rollbacks).
 on:
   push:
     tags: ['v*']
