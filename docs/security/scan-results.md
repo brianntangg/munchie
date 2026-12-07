@@ -61,3 +61,7 @@ New advisories published after #63 started failing the Security scan on every pu
 
 Lock file only; `package.json` is unchanged. Lint, typecheck and all unit tests pass, and `npm audit --omit=dev` now
 reports only the allowlisted DEBT-01 advisory at High or above.
+
+The whole-history Gitleaks scan also found a JWT-pattern match in `apps/mobile/scripts/cleanup-uploads.integration.ts`
+at commit `5536315`. It is the shared local Supabase CLI service-role key used only for local integration tests, not a
+deployed project; the exception is scoped to that commit, file, and JWT rule.
