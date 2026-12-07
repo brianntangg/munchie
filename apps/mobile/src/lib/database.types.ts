@@ -27,6 +27,7 @@ export type Database = {
                   Row: {
                     "author_id": string,"body": string,"created_at": string,"id": string,"post_id": string
                   }
+                  ComputedFields: never
                   Insert: {
                     "author_id"?: string,"body": string,"created_at"?: string,"id"?: string,"post_id": string
                   }
@@ -50,21 +51,23 @@ isOneToOne: false
                   ]
                 },"dining_halls": {
                   Row: {
-                    "hours": Json | null,"id": string,"name": string
+                    "hours": Json | null,"id": string,"menus_updated_at": string | null,"name": string
                   }
+                  ComputedFields: never
                   Insert: {
-                    "hours"?: Json | null,"id"?: string,"name": string
+                    "hours"?: Json | null,"id"?: string,"menus_updated_at"?: string | null,"name": string
                   }
                   Update: {
-                    "hours"?: Json | null,"id"?: string,"name"?: string
+                    "hours"?: Json | null,"id"?: string,"menus_updated_at"?: string | null,"name"?: string
                   }
                   Relationships: [
-
+                    
                   ]
                 },"follows": {
                   Row: {
                     "created_at": string,"followee_id": string,"follower_id": string
                   }
+                  ComputedFields: never
                   Insert: {
                     "created_at"?: string,"followee_id": string,"follower_id"?: string
                   }
@@ -90,6 +93,7 @@ isOneToOne: false
                   Row: {
                     "author_id": string,"created_at": string,"id": string,"post_id": string
                   }
+                  ComputedFields: never
                   Insert: {
                     "author_id"?: string,"created_at"?: string,"id"?: string,"post_id": string
                   }
@@ -115,6 +119,7 @@ isOneToOne: false
                   Row: {
                     "category": string | null,"dining_hall_id": string,"id": string,"name": string
                   }
+                  ComputedFields: never
                   Insert: {
                     "category"?: string | null,"dining_hall_id": string,"id"?: string,"name": string
                   }
@@ -134,6 +139,7 @@ isOneToOne: false
                   Row: {
                     "dining_hall_id": string,"dish_text": string | null,"dish_text_score": number | null,"id": string,"menu_item_id": string | null,"menu_item_score": number | null,"photo_path": string,"post_id": string,"slot": number
                   }
+                  ComputedFields: never
                   Insert: {
                     "dining_hall_id": string,"dish_text"?: string | null,"dish_text_score"?: number | null,"id"?: string,"menu_item_id"?: string | null,"menu_item_score"?: number | null,"photo_path": string,"post_id": string,"slot": number
                   }
@@ -159,6 +165,7 @@ isOneToOne: false
                   Row: {
                     "author_id": string,"caption": string,"created_at": string,"dining_hall_id": string,"dish_text": string | null,"dish_text_score": number | null,"id": string,"menu_item_id": string | null,"photo_path": string
                   }
+                  ComputedFields: never
                   Insert: {
                     "author_id"?: string,"caption"?: string,"created_at"?: string,"dining_hall_id": string,"dish_text"?: string | null,"dish_text_score"?: number | null,"id"?: string,"menu_item_id"?: string | null,"photo_path": string
                   }
@@ -190,6 +197,7 @@ isOneToOne: false
                   Row: {
                     "display_name": string,"id": string
                   }
+                  ComputedFields: never
                   Insert: {
                     "display_name": string,"id": string
                   }
@@ -203,6 +211,7 @@ isOneToOne: false
                   Row: {
                     "author_id": string,"created_at": string,"id": string,"menu_item_id": string,"score": number,"updated_at": string
                   }
+                  ComputedFields: never
                   Insert: {
                     "author_id"?: string,"created_at"?: string,"id"?: string,"menu_item_id": string,"score": number,"updated_at"?: string
                   }
@@ -231,7 +240,9 @@ isOneToOne: false
           }
           Functions: {
             "popular_dishes":
-{ Args: { "hall_id": string,"max_results"?: number }; Returns: { "category": string | null,"id": string,"name": string }[]
+{ Args: { "hall_id": string,"max_results"?: number }; Returns: {
+              "category": string,"id": string,"name": string
+            }[]
                            }
           }
           Enums: {
@@ -359,4 +370,3 @@ export const Constants = {
           }
         }
 } as const
-
