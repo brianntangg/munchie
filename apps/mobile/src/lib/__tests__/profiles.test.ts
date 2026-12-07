@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { countLabel, loadProfile } from '../profiles';
+import { countLabel, displayNameError, loadProfile, updateDisplayName } from '../profiles';
 
 // Each table gets a chainable fake query. The profile lookup ends in maybeSingle();
 // count queries are awaited directly and resolve to mockCount(table, column).
@@ -15,7 +15,7 @@ jest.mock('../supabase', () => ({
         maybeSingle: () => mockProfile(),
         then: (resolve: (value: unknown) => unknown, reject: (reason: unknown) => unknown) => mockCount(table, column).then(resolve, reject),
       };
-      for (const method of ['select', 'eq']) {
+      for (const method of ['select', 'eq', 'update']) {
         query[method] = (...args: unknown[]) => {
           mockCalls(table, method, ...args);
           if (method === 'eq') column = args[0] as string;
@@ -78,5 +78,41 @@ describe('loadProfile', () => {
 describe('countLabel', () => {
   it.each([[0, 'post', '0 posts'], [1, 'post', '1 post'], [2, 'post', '2 posts'], [1, 'follower', '1 follower'], [7, 'follower', '7 followers']])('labels %i %s as %s', (count, noun, label) => {
     expect(countLabel(count, noun)).toBe(label);
+  });
+});
+
+describe('displayNameError', () => {
+  it('accepts 1-40 characters after trimming', () => {
+    expect(displayNameError('  Casey  ')).toBe('');
+    expect(displayNameError('x'.repeat(40))).toBe('');
+  });
+
+  it('rejects blank and too-long names with a clear message', () => {
+    expect(displayNameError('   ')).toBe('Enter a display name.');
+    expect(displayNameError('x'.repeat(41))).toBe('Use 40 characters or fewer.');
+  });
+});
+
+describe('updateDisplayName', () => {
+  it("saves the trimmed name on the member's own profile and returns it", async () => {
+    mockProfile.mockResolvedValue({ data: { display_name: 'Casey Lee' }, error: null });
+    await expect(updateDisplayName('user-2', '  Casey Lee ')).resolves.toBe('Casey Lee');
+    expect(mockCalls).toHaveBeenCalledWith('profiles', 'update', { display_name: 'Casey Lee' });
+    expect(mockCalls).toHaveBeenCalledWith('profiles', 'eq', 'id', 'user-2');
+  });
+
+  it('rejects an invalid name without calling the database', async () => {
+    await expect(updateDisplayName('user-2', ' ')).rejects.toThrow('Enter a display name.');
+    expect(mockCalls).not.toHaveBeenCalled();
+  });
+
+  it('passes database errors through', async () => {
+    mockProfile.mockResolvedValue({ data: null, error: new Error('check constraint') });
+    await expect(updateDisplayName('user-2', 'Casey')).rejects.toThrow('check constraint');
+  });
+
+  it('explains when no profile row was updated', async () => {
+    mockProfile.mockResolvedValue({ data: null, error: null });
+    await expect(updateDisplayName('user-2', 'Casey')).rejects.toThrow('could not be updated');
   });
 });
