@@ -6,6 +6,35 @@ as its GitHub Release notes.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-08
+
+First production release, promoted from staging after the release candidate.
+
+### Added
+
+- **Dining hall menus:** each hall's page lists its dishes grouped by station, with stations you can expand and collapse.
+- **Automatic feed refresh:** the feed on screen reloads by itself when you come back to the app or the browser tab, if it last loaded 30 seconds or more ago.
+- **Average ratings:** each hall on the Dining tab and each dish in a hall's menu shows its average, such as "4.2 ★ (12)", or "No ratings yet" (#30).
+- **Edit your display name** from the Account screen; your posts and the header show the new name straight away (#33).
+- **Edit or delete your own posts:** change a post's caption, or delete the post along with its photos, likes and comments, from the post's page (#34).
+- **Meal posting windows:** you can post to a hall while it is serving, or up to 30 minutes after it closes; closed halls show when they open (#32).
+- **Reporting and moderation:** report a post or comment with a reason; moderators review reports under Account and remove or keep the content (#37).
+- **Upload cleanup:** a daily job removes photos that never became part of a post (#38).
+- **Friends empty state:** members who follow no one see how to find people to follow, with a button to the feed; Friends offers Retry when it fails to load (#36).
+- **Menu freshness:** each hall on the Dining tab shows when its menu was last updated, with a warning once it is more than 8 days old; if the halls can't load, the last copy saved on your device is shown with when it was saved (#93).
+- Production now runs at <https://munchie.onrender.com>, with a separate staging environment.
+
+### Fixed
+
+- A new member's initials appear in the header right after they choose a name, instead of only after a reload.
+
+### Known issues
+
+- Free hosting sleeps when idle, so the first visit after a quiet period can take up to a minute.
+- Posting is limited to meal times in production only, and switched off there while the course is grading; staging allows posting at any hour so the automated tests can run.
+- Sign-in requires a `@vanderbilt.edu` address; graders sign in with their own Vanderbilt email (see the README).
+- One accepted dependency advisory remains until the Expo SDK 58 upgrade (DEBT-01 in `docs/security/debt-register.md`).
+
 ## [1.0.0-rc1] - 2026-12-07
 
 Release candidate at feature freeze, deployed to staging.
@@ -28,5 +57,6 @@ Release candidate at feature freeze, deployed to staging.
 - Member-only access enforced by database and storage rules; only `@vanderbilt.edu` accounts are members.
 - Every pull request runs dependency audits, static analysis and a secret scan; dependencies with critical and high advisories were updated.
 
-[Unreleased]: https://github.com/brianntangg/munchie/compare/v1.0.0-rc1...HEAD
+[Unreleased]: https://github.com/brianntangg/munchie/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/brianntangg/munchie/compare/v1.0.0-rc1...v1.0.0
 [1.0.0-rc1]: https://github.com/brianntangg/munchie/releases/tag/v1.0.0-rc1

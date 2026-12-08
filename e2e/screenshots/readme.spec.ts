@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
-import { openSignedIn, signIn } from '../tests/env';
+import { openSignedIn, rest, signIn } from '../tests/env';
 
 const out = (name: string) => path.join(import.meta.dirname, '..', '..', 'docs', 'images', name);
 
@@ -28,9 +28,25 @@ test('screenshots for the README user guide', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/, { timeout: 30_000 });
   await page.waitForTimeout(1500);
   await page.screenshot({ path: out('feed.png') });
+  // A few ratings so the averages have something to show.
+  const dishes = await (await rest('menu_items?select=id&limit=6', session.access_token)).json();
+  for (const [i, dish] of dishes.entries()) {
+    await rest('ratings', session.access_token, { method: 'POST', headers: { prefer: 'resolution=merge-duplicates' }, body: JSON.stringify({ menu_item_id: dish.id, score: [5, 4, 4, 3, 5, 4][i] }) });
+  }
   await page.goto('/dining');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: out('dining.png') });
+  await page.getByText('View recent meals →').nth(2).click();
+  await page.getByRole('button', { name: /^Fresh Mex Main/ }).click();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: out('hall.png') });
+
+  // Your own post's page: edit the caption or delete it.
+  await page.goto('/');
+  await page.getByRole('link', { name: 'View comments' }).first().click();
+  await expect(page.getByRole('button', { name: 'Edit caption' })).toBeVisible();
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: out('post-page.png') });
   await page.goto('/account');
   await page.waitForTimeout(1500);
   await page.screenshot({ path: out('account.png') });
