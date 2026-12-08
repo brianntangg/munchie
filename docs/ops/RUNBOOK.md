@@ -132,6 +132,33 @@ insert into private.moderators (user_id) select id from auth.users where email =
 
 Remove one with `delete from private.moderators where user_id = (select id from auth.users where email = '...');`.
 
+## Grader accounts
+
+Graders may not have a Vanderbilt inbox, so production has two test accounts that sign in with a password (the
+**Grader? Sign in with a password** link on the sign-in screen). Students never get a password; only accounts made here
+have one. The logins go only in the team's course submission (the Sprint 5 report), never in the repository,
+README, CHANGELOG or release notes: the repository is public, and the admin account can remove anyone's posts.
+
+1. Supabase (production project) → **Authentication → Users → Add user → Create new user**. Use a team member's
+   plus address so any email reaches the team, for example `name+grader@vanderbilt.edu` (user) and
+   `name+grader-admin@vanderbilt.edu` (admin); the database only admits `@vanderbilt.edu` addresses. Give each a long
+   random password and tick **Auto Confirm User**.
+2. Give both a display name, so graders go straight to the feed, and make the admin a moderator. In the SQL editor:
+
+   ```sql
+   insert into public.profiles (id, display_name)
+   select id, case when email like '%+grader-admin@%' then 'Grader (admin)' else 'Grader' end
+   from auth.users where email like '%+grader%@vanderbilt.edu'
+   on conflict (id) do nothing;
+   insert into private.moderators (user_id)
+   select id from auth.users where email like '%+grader-admin@vanderbilt.edu'
+   on conflict (user_id) do nothing;
+   ```
+
+3. Sign in with each one on production to check it works.
+
+After grading, delete both under **Authentication → Users**. Their profiles, posts and moderator rows go with them.
+
 ## Posting windows
 
 Production only takes posts for a hall while it is serving, plus 30 minutes after it closes. Staging and local

@@ -13,6 +13,7 @@ tab. Start the web app and enable Chrome's
 | Step | Action | What it demonstrates |
 | --- | --- | --- |
 | Login | Request a code for `alice@vanderbilt.edu`, retrieve it at localhost:54324, and verify | Campus email-code flow |
+| Grader login | Sign out, tap **Grader? Sign in with a password**, and sign in with a test account (locally: create one in Studio at localhost:54323 with a password and Auto Confirm). Then try a wrong password, and a `@gmail.com` address | Test accounts sign in without an inbox; a wrong password and a non-Vanderbilt email each show a clear error |
 | Profile | Choose a display name for a new account | Profile stored in the database |
 | Feed | Browse posts or explain the empty state | Shared dining feed |
 | Auto refresh | Open the Feed, then leave the app (home screen on a phone, or another browser tab on web) for at least 30 seconds while a second account posts. Come back without pulling down | The feed reloads by itself and shows the new post; coming back within 30 seconds does not reload |
