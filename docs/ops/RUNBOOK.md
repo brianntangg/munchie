@@ -136,7 +136,8 @@ Remove one with `delete from private.moderators where user_id = (select id from 
 
 Graders may not have a Vanderbilt inbox, so production has two test accounts that sign in with a password (the
 **Grader? Sign in with a password** link on the sign-in screen). Students never get a password; only accounts made here
-have one. The README lists the logins.
+have one. The logins go only in the team's course submission (the Sprint 5 report), never in the repository,
+README, CHANGELOG or release notes: the repository is public, and the admin account can remove anyone's posts.
 
 1. Supabase (production project) → **Authentication → Users → Add user → Create new user**. Use a team member's
    plus address so any email reaches the team, for example `name+grader@vanderbilt.edu` (user) and
@@ -150,7 +151,8 @@ have one. The README lists the logins.
    from auth.users where email like '%+grader%@vanderbilt.edu'
    on conflict (id) do nothing;
    insert into private.moderators (user_id)
-   select id from auth.users where email like '%+grader-admin@vanderbilt.edu';
+   select id from auth.users where email like '%+grader-admin@vanderbilt.edu'
+   on conflict (user_id) do nothing;
    ```
 
 3. Sign in with each one on production to check it works.

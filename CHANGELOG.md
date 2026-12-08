@@ -8,7 +8,7 @@ as its GitHub Release notes.
 
 ### Added
 
-- **Password sign-in for grader test accounts:** a **Grader? Sign in with a password** link on the sign-in screen, so graders without a Vanderbilt inbox can use the test accounts listed in the README. Students still sign in with an emailed code.
+- **Password sign-in for grader test accounts:** a **Grader? Sign in with a password** link on the sign-in screen, so graders without a Vanderbilt inbox can use the test accounts given in our course submission. Students still sign in with an emailed code.
 
 ## [1.0.1] - 2026-12-08
 

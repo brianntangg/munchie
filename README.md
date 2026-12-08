@@ -20,12 +20,13 @@ Both run on free hosting that sleeps when idle: the first visit can take up to a
 
 Students sign in with a one-time code sent to their **`@vanderbilt.edu`** inbox. Graders don't need one: on
 **production** (<https://munchie.onrender.com>), tap **Grader? Sign in with a password** under the sign-in button and
-use one of these accounts.
+use one of the two test accounts below. **Their emails and passwords are in our Sprint 5 submission**, not here: this
+repository is public, and anyone with the logins could sign in.
 
-| Account | Email | Password | What it can do |
-| --- | --- | --- | --- |
-| User | `[user test account email]` | `[password]` | Everything a student can: post, rate, follow, like, comment, report |
-| Admin (moderator) | `[admin test account email]` | `[password]` | All of the above, plus **Account → Review reports** to remove or keep reported posts and comments |
+| Account | What it can do |
+| --- | --- |
+| User | Everything a student can: post, rate, follow, like, comment, report |
+| Admin (moderator) | All of the above, plus **Account → Review reports** to remove or keep reported posts and comments |
 
 These are test accounts made for grading; we delete them after grading. If you do have a Vanderbilt email, you can also
 sign in with a code as a student would.
