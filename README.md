@@ -79,7 +79,7 @@ CI runs all of them on every pull request; see the [pipeline](docs/pipeline.md).
 | <img src="docs/images/feed.png" width="220" alt="Feed"> | **Feed.** Everyone's latest meals, newest first. Pull down or tap **Refresh feed** for new posts. Tap a photo for the post page, the heart to like it, **Comments** to read and add comments, and a name to open that student's profile. |
 | <img src="docs/images/post-photo.png" width="220" alt="Labeling a photo with a dish"> | **Share a meal.** Tap **Post** (or **Share a meal**), choose the dining hall, then take or choose up to five photos. For each photo, search the hall's menu and pick the dish (or type your own), and optionally rate it 1–5 stars. |
 | <img src="docs/images/post.png" width="220" alt="Post form with caption"> | **Post it.** Add an optional caption and tap **Post meal**. Your ratings count toward each dish's average. |
-| <img src="docs/images/dining.png" width="220" alt="Dining halls"> | **Dining halls.** See which halls are open now and until when, and tap one for the meals posted there. |
+| <img src="docs/images/dining.png" width="220" alt="Dining halls"> | **Dining halls.** See which halls are open now and until when, and when each hall's menu was last updated ("Menu may be out of date" in red if it is more than 8 days old). If the halls can't load, the last copy saved on your device is shown with the time it was saved. Tap a hall for the meals posted there. |
 | <img src="docs/images/account.png" width="220" alt="Account"> | **Friends and account.** The top-left icon opens Friends: the meals of people you follow. Your initials (top right) open your account: your posts, follower and following lists, and **Sign out**. |
 
 ## What's in the box

@@ -41,7 +41,7 @@ Status reflects the `main` branch. Update this table as features land.
 | --- | --- | --- |
 | Hall pages | Each dining hall lists only the posts made there | Built |
 | Open/closed status | Each hall shows whether it is currently open, based on its operating hours | Done: Dining tab shows open/closed from scraped hours |
-| Live menus | Menus synced on a schedule from NetNutrition and attached to the correct hall | Built: weekly GitHub Actions sync imports menu items, browsable by station on each hall page (hall hours come from a migration; menu dates and meals are not stored) |
+| Live menus | Menus synced on a schedule from NetNutrition and attached to the correct hall | Built: weekly GitHub Actions sync imports menu items, browsable by station on each hall page (hall hours come from a migration; menu dates and meals are not stored); each hall on the Dining tab shows when its menu was last updated, and "Menu may be out of date" after 8 days; if the Dining tab can't load, it shows the last copy saved on the device and when it was saved |
 | Meal posting windows | Posting limited to the meal periods a hall is serving | Built: the post form only offers halls that are serving (or closed under 30 minutes ago); closed halls show when they open; the database rejects posts to closed halls in production |
 
 ### Ratings

@@ -65,14 +65,14 @@ isOneToOne: false
                   ]
                 },"dining_halls": {
                   Row: {
-                    "hours": Json | null,"id": string,"name": string
+                    "hours": Json | null,"id": string,"menus_updated_at": string | null,"name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "hours"?: Json | null,"id"?: string,"name": string
+                    "hours"?: Json | null,"id"?: string,"menus_updated_at"?: string | null,"name": string
                   }
                   Update: {
-                    "hours"?: Json | null,"id"?: string,"name"?: string
+                    "hours"?: Json | null,"id"?: string,"menus_updated_at"?: string | null,"name"?: string
                   }
                   Relationships: [
                     
