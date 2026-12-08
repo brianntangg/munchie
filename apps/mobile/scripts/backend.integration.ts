@@ -714,6 +714,17 @@ describe('Reporting', () => {
   });
 });
 
+describe('Renaming', () => {
+  test("a member's new display name shows on the posts they already made", async () => {
+    const renamed = `Bob ${run}`;
+    expect((await bob.api.from('profiles').update({ display_name: renamed }).eq('id', bob.id)).error).toBeNull();
+    const { data, error } = await alice.api.from('posts').select('id, profiles!inner(display_name)').eq('author_id', bob.id);
+    expect(error).toBeNull();
+    expect(data?.length).toBeGreaterThan(0);
+    for (const post of data ?? []) expect((post.profiles as unknown as { display_name: string }).display_name).toBe(renamed);
+  });
+});
+
 describe('Editing and deleting posts', () => {
   const photo = { id: '', path: '' };
 

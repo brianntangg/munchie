@@ -23,7 +23,7 @@ Status reflects the `main` branch. Update this table as features land.
 | Campus sign-in | Email verification code restricted to Vanderbilt addresses | Built |
 | Profiles | Display name chosen on first sign-in; session persists across launches | Built |
 | Student profiles | Open a student's profile from their post to see their posts and post, follower, and following counts | Built |
-| Profile editing | Change display name and other profile details after setup | Planned |
+| Profile editing | Change display name and other profile details after setup | Built: Edit name on the Account screen; your posts and the header show the new name right away |
 
 ### Feed and posts
 
@@ -42,7 +42,7 @@ Status reflects the `main` branch. Update this table as features land.
 | Hall pages | Each dining hall lists only the posts made there | Built |
 | Open/closed status | Each hall shows whether it is currently open, based on its operating hours | Done: Dining tab shows open/closed from scraped hours |
 | Live menus | Menus synced on a schedule from NetNutrition and attached to the correct hall | Built: weekly GitHub Actions sync imports menu items, browsable by station on each hall page (hall hours come from a migration; menu dates and meals are not stored) |
-| Meal posting windows | Posting limited to the meal periods a hall is serving | Planned |
+| Meal posting windows | Posting limited to the meal periods a hall is serving | Built: the post form only offers halls that are serving (or closed under 30 minutes ago); closed halls show when they open; the database rejects posts to closed halls in production |
 
 ### Ratings
 

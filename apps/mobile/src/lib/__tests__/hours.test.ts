@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { getHallStatus, hallStatus, parseHours, type WeekHours } from '../hours';
+import { canPostAt, getHallStatus, hallStatus, parseHours, type WeekHours } from '../hours';
 
 const week = (...shifts: [number, number][]): WeekHours => Array.from({ length: 7 }, () => shifts);
 // 2026-10-14 is a Wednesday. Chicago is UTC-5 (CDT) in October, so 12:00Z is 7:00 AM there.
@@ -107,5 +107,32 @@ describe('parseHours', () => {
     expect(hallStatus(stored(), at('2026-10-14T12:00:00Z'))).toEqual({ open: true, label: 'Open until 3 PM' });
     expect(hallStatus(stored(), at('2026-10-17T12:00:00Z'))).toEqual({ open: false, label: 'Closed · opens 8 AM tomorrow' }); // Saturday, closed; Sunday opens
     expect(hallStatus(null)).toBeNull();
+  });
+});
+
+describe('canPostAt', () => {
+  const day = week([420, 900]); // 7 AM - 3 PM, every day
+
+  it('allows posting while a hall is open and blocks it before opening', () => {
+    expect(canPostAt(day, at('2026-10-14T17:00:00Z'), 30)).toBe(true); // noon
+    expect(canPostAt(day, at('2026-10-14T11:59:00Z'), 30)).toBe(false); // 6:59 AM
+    expect(canPostAt(day, at('2026-10-14T12:00:00Z'), 30)).toBe(true); // 7:00 AM
+  });
+
+  it('keeps posting open for the grace period after closing, then closes', () => {
+    expect(canPostAt(day, at('2026-10-14T20:29:00Z'), 30)).toBe(true); // 3:29 PM
+    expect(canPostAt(day, at('2026-10-14T20:30:00Z'), 30)).toBe(false); // 3:30 PM
+    expect(canPostAt(day, at('2026-10-14T20:00:00Z'), 0)).toBe(false); // 3:00 PM with no grace
+  });
+
+  it('counts a shift that runs past midnight, and its grace period, as open the next morning', () => {
+    const late = week([1080, 1560]); // 6 PM - 2 AM
+    expect(canPostAt(late, at('2026-10-15T06:30:00Z'), 0)).toBe(true); // 1:30 AM Thu
+    expect(canPostAt(late, at('2026-10-15T07:20:00Z'), 30)).toBe(true); // 2:20 AM
+    expect(canPostAt(late, at('2026-10-15T07:30:00Z'), 30)).toBe(false); // 2:30 AM
+  });
+
+  it('does not block a hall with no hours data', () => {
+    expect(canPostAt(undefined, at('2026-10-14T08:00:00Z'), 0)).toBe(true);
   });
 });
