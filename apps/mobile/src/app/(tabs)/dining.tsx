@@ -5,9 +5,11 @@ import { Banner, Button, Card, LoadingSpinner, Screen } from '@/components/ui';
 import { loadHalls, menuFreshness, savedHallsNotice, type Hall } from '@/lib/dining';
 import { hallStatus } from '@/lib/hours';
 import { formatAverage, loadHallRatings, type RatingSummary } from '@/lib/ratings';
-import { message } from '@/lib/supabase';
+import { message, runtimeConfig } from '@/lib/supabase';
 import { colors, type } from '@/theme';
 export default function DiningScreen() {
+  // DRILL (Sprint 5 rollback demo): deliberate defect, production only. Reverted in 1.0.2.
+  if (runtimeConfig.environment === 'production') throw new Error('Dining halls are unavailable.');
   const [halls, setHalls] = useState<Hall[]>([]);
   // When the shown halls were saved, if they come from the device because the last load failed.
   const [savedAt, setSavedAt] = useState<string | null>(null);
