@@ -26,6 +26,7 @@ to `src/` in `tsconfig.json`; restart Metro after changing aliases or entry poin
 | `components/ProfileGate.tsx` | Loads profile or asks a signed-in user to create one |
 | `lib/auth.tsx` | Session restoration, auth events, foreground token refresh |
 | `lib/supabase.ts` | Client configuration and persistent session storage |
+| `lib/password-sign-in.ts` | Password sign-in for the grader test accounts (same `@vanderbilt.edu` rule as the code sign-in; a clear message for a wrong password) |
 | `lib/posts.ts` | Joined post queries (each photo with its dish and its author's score for it), signed photo URLs, upload/insert workflow for the cover and extra photos |
 | `lib/post-with-rating.ts` | The post form's logic: publish the post then save each rating the member chose (a failed rating never reposts), when the form can be submitted, and the button label |
 | `lib/dining.ts` | Dining halls in name order, saved on the device after each load so a failed load can show the last copy (with when it was saved); "Menu updated" labels from `dining_halls.menus_updated_at`, out of date after 8 days |

@@ -18,11 +18,17 @@ Both run on free hosting that sleeps when idle: the first visit can take up to a
 
 ## Test accounts for graders
 
-Munchie signs in with a one-time code sent to a **`@vanderbilt.edu`** address, so
-there are no shared passwords: on **production**, enter your own Vanderbilt email,
-and the 6-digit code arrives in that inbox within a minute (check spam the first time).
-Your first sign-in creates your account and asks for a display name. Graders'
-accounts are ordinary member accounts; ask the team to remove yours after grading.
+Students sign in with a one-time code sent to their **`@vanderbilt.edu`** inbox. Graders don't need one: on
+**production** (<https://munchie.onrender.com>), tap **Grader? Sign in with a password** under the sign-in button and
+use one of these accounts.
+
+| Account | Email | Password | What it can do |
+| --- | --- | --- | --- |
+| User | `[user test account email]` | `[password]` | Everything a student can: post, rate, follow, like, comment, report |
+| Admin (moderator) | `[admin test account email]` | `[password]` | All of the above, plus **Account → Review reports** to remove or keep reported posts and comments |
+
+These are test accounts made for grading; we delete them after grading. If you do have a Vanderbilt email, you can also
+sign in with a code as a student would.
 
 Two things to know when grading on production:
 
@@ -30,9 +36,7 @@ Two things to know when grading on production:
   but that limit is switched off for the grading period, so posting works even when every hall is closed. Closed
   halls still show when they open next ([runbook](docs/ops/RUNBOOK.md#posting-windows)).
 - **The moderation queue needs a moderator account.** Any account can **Report** a post or comment. Only moderators
-  see **Account → Review reports**, and an account can only be made a moderator after its first sign-in, so we
-  cannot set yours up in advance. Sign in once and send the team your email; we add it the same day
-  ([runbook](docs/ops/RUNBOOK.md#moderation)).
+  see **Account → Review reports**: use the admin test account above ([runbook](docs/ops/RUNBOOK.md#moderation)).
 
 Staging is for the pipeline: it holds seed data and a smoke-test account whose
 password is a GitHub Actions secret, and it does not send email.

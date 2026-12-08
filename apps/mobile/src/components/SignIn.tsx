@@ -7,6 +7,7 @@ import { AuthHeader } from './AuthHeader';
 import { CodeInput } from './CodeInput';
 import { MealCollage, MealFan } from './MealArt';
 import { codeOf, emptyCode, isComplete } from '../lib/code-input';
+import { CAMPUS_EMAIL, signInWithPassword } from '../lib/password-sign-in';
 import { message, supabase } from '../lib/supabase';
 import { colors } from '@/theme';
 
@@ -18,9 +19,12 @@ export function SignIn({ notice }: { notice?: ReactNode }) {
   const [digits, setDigits] = useState(emptyCode);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  // Graders may have no Vanderbilt inbox, so the team's test accounts sign in with a password instead of a code.
+  const [usePassword, setUsePassword] = useState(false);
+  const [password, setPassword] = useState('');
   async function sendCode() {
     const normalized = (sentTo || email).trim().toLowerCase();
-    if (!/^[^@\s]+@vanderbilt\.edu$/.test(normalized)) { setError('Use your @vanderbilt.edu email address.'); return; }
+    if (!CAMPUS_EMAIL.test(normalized)) { setError('Use your @vanderbilt.edu email address.'); return; }
     setBusy(true); setError('');
     try {
       const { error } = await supabase.auth.signInWithOtp({ email: normalized });
@@ -35,6 +39,11 @@ export function SignIn({ notice }: { notice?: ReactNode }) {
       if (error) throw error;
     } catch (error) { setError(message(error)); } finally { setBusy(false); }
   }
+  async function passwordSignIn() {
+    setBusy(true); setError('');
+    try { await signInWithPassword(email, password); } catch (error) { setError(message(error)); } finally { setBusy(false); }
+  }
+  const switchSignIn = (next: boolean) => { setUsePassword(next); setPassword(''); setError(''); };
   const changeEmail = () => { setSentTo(''); setError(''); };
 
   if (sentTo) return <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
@@ -68,9 +77,17 @@ export function SignIn({ notice }: { notice?: ReactNode }) {
           <Text accessibilityRole="header" style={{ fontSize: 50, lineHeight: 56, fontWeight: '800', letterSpacing: -0.5, color: colors.text }}>Munchie</Text>
           <Text style={{ fontSize: 18, fontWeight: '600', lineHeight: 24, color: colors.textMuted }}>What’s good on campus?</Text>
         </View>
-        <Field label="Vanderbilt email" placeholder="you@vanderbilt.edu" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" editable={!busy} onSubmitEditing={sendCode} returnKeyType="send" />
-        <Button title={busy ? 'Sending…' : 'Send sign-in code'} onPress={sendCode} disabled={busy} />
-        <Text style={[styles.body, { fontSize: 14, textAlign: 'center' }]}>New here? Your first sign-in creates your account.</Text>
+        <Field label="Vanderbilt email" placeholder="you@vanderbilt.edu" value={email} onChangeText={setEmail} autoCapitalize="none" autoCorrect={false} keyboardType="email-address" autoComplete="email" editable={!busy} onSubmitEditing={usePassword ? undefined : sendCode} returnKeyType={usePassword ? 'next' : 'send'} />
+        {usePassword ? <>
+          <Field label="Password" placeholder="Test account password" value={password} onChangeText={setPassword} secureTextEntry autoCapitalize="none" autoCorrect={false} autoComplete="current-password" textContentType="password" editable={!busy} onSubmitEditing={passwordSignIn} returnKeyType="go" />
+          <Button title={busy ? 'Signing in…' : 'Sign in'} onPress={passwordSignIn} disabled={busy || !email.trim() || !password} />
+          <Text style={[styles.body, { fontSize: 14, textAlign: 'center' }]}>For the grading test accounts. Students sign in with an emailed code.</Text>
+          <TextButton label="Use a sign-in code instead" variant="ghost" onPress={() => switchSignIn(false)} disabled={busy} />
+        </> : <>
+          <Button title={busy ? 'Sending…' : 'Send sign-in code'} onPress={sendCode} disabled={busy} />
+          <Text style={[styles.body, { fontSize: 14, textAlign: 'center' }]}>New here? Your first sign-in creates your account.</Text>
+          <TextButton label="Grader? Sign in with a password" variant="ghost" onPress={() => switchSignIn(true)} disabled={busy} />
+        </>}
         <ErrorText>{error}</ErrorText>
       </View>
     </ScrollView>
