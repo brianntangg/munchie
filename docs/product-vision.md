@@ -63,7 +63,7 @@ Status reflects the `main` branch. Update this table as features land.
 | --- | --- | --- |
 | Member-only access | Database and storage policies enforce membership and ownership | Built |
 | Moderation | Report and remove inappropriate content | Built: members report posts and comments with a reason (once each); moderators (the team) review them under Account → Review reports and remove or keep them |
-| Upload cleanup | Scheduled removal of photos never attached to a post | Planned |
+| Upload cleanup | Scheduled removal of photos never attached to a post | Built: a daily GitHub Actions job deletes uploads that no post uses once they are 24 hours old |
 | Threat model | Data-flow diagram, STRIDE threats, and OWASP review in [`docs/security/threat-model.md`](security/threat-model.md) | Built |
 
 ## Quality bar

@@ -123,6 +123,20 @@ insert into private.moderators (user_id) select id from auth.users where email =
 
 Remove one with `delete from private.moderators where user_id = (select id from auth.users where email = '...');`.
 
+## Posting windows
+
+Production only takes posts for a hall while it is serving, plus 30 minutes after it closes. Staging and local
+development turn the rule off so the tests can post at any hour. To let anyone post at any time on production (for
+example while graders try the app at night), run in the Supabase SQL editor (production project):
+
+```sql
+update public.app_settings set enforce_posting_windows = false;
+```
+
+Set it back to `true` afterwards. Nothing needs redeploying: the database applies it to the next post, and the Post
+screen picks it up the next time it opens. The grace period is
+`posting_grace_minutes` in the same row (0–240).
+
 ## Where to look
 
 | What | Where |

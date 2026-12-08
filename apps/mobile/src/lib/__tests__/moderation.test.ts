@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { dismissReport, isModerator, loadReports, reasonError, removeReported, reportComment, reportPost } from '../moderation';
+import { dismissReport, isModerator, loadReports, reasonError, removeReported, reportComment, reportPost, reportsAfterRemoval } from '../moderation';
 
 // A chainable fake query. Calls are recorded in mockCalls; awaiting a query resolves to mockResult().
 type AsyncCall = () => Promise<unknown>;
@@ -107,5 +107,20 @@ describe('dismissReport and removeReported', () => {
     mockResult.mockResolvedValue({ data: null, error: new Error('denied') });
     await expect(dismissReport('r1')).rejects.toThrow('denied');
     await expect(removeReported({ post: null, comment: { id: 'c1', body: '', authorName: '', postId: 'p1' } })).rejects.toThrow('denied');
+  });
+});
+
+describe('reportsAfterRemoval', () => {
+  const onPost = (id: string, postId: string) => ({ id, post: { id: postId, caption: '', authorName: 'A', hallName: 'Rand' }, comment: null });
+  const onComment = (id: string, commentId: string, postId: string) => ({ id, post: null, comment: { id: commentId, body: 'x', authorName: 'B', postId } });
+
+  it("drops a removed post's reports and the reports on its comments", () => {
+    const reports = [onPost('r1', 'p1'), onPost('r2', 'p1'), onComment('r3', 'c1', 'p1'), onPost('r4', 'p2'), onComment('r5', 'c2', 'p2')];
+    expect(reportsAfterRemoval(reports, reports[0]).map((r) => r.id)).toEqual(['r4', 'r5']);
+  });
+
+  it("drops a removed comment's reports but keeps its post's", () => {
+    const reports = [onComment('r1', 'c1', 'p1'), onComment('r2', 'c1', 'p1'), onComment('r3', 'c2', 'p1'), onPost('r4', 'p1')];
+    expect(reportsAfterRemoval(reports, reports[0]).map((r) => r.id)).toEqual(['r3', 'r4']);
   });
 });

@@ -1,5 +1,7 @@
 # Threat model: Munchie (Group 3)
-Last updated: 2026-11-11 · Authors: Brian, David, Justin, Tevin · Covers: main @ 76f6709 + production https://brianntangg.github.io/munchie (no separate staging; local Supabase is our test environment)
+Last updated: 2026-12-08 · Authors: Brian, David, Justin, Tevin · Covers: main (1.0.0) + production https://munchie.onrender.com and staging https://munchie-staging.onrender.com
+
+Written in Sprint 4 (11/11/2026), when the web app was a static build on GitHub Pages. Sprint 5 moved it to a container on Render with separate staging and production ([ADR-002](../ops/adr-002-hosting-and-release.md)); the diagram and boundary B1 below are updated for that, and the findings table records what has been done since.
 
 ## 1. Data-flow diagram (DFD)
 Dashed subgraphs are trust boundaries. Every arrow is labelled with the data that crosses it.
@@ -9,8 +11,8 @@ flowchart LR
   subgraph U["Untrusted: internet"]
     user["Student (browser / phone app)"]
   end
-  subgraph P["Trust boundary: static hosting (GitHub Pages)"]
-    pages["Web build (JS bundle)"]
+  subgraph P["Trust boundary: Render web service (container)"]
+    pages["Node server: web build (JS bundle), /health, JSON logs"]
   end
   subgraph S["Trust boundary: Supabase (hosted project)"]
     auth["Auth (email sign-in codes)"]
@@ -18,9 +20,9 @@ flowchart LR
     db[("Postgres: profiles, posts, ratings, follows, menu_items, dining_halls")]
     files[("Storage: private food-photos bucket")]
   end
-  subgraph C["Trust boundary: GitHub Actions (production environment secrets)"]
-    deploy["CI deploy job (main only)"]
-    sync["Weekly menu sync job"]
+  subgraph C["Trust boundary: GitHub Actions (staging, production and scheduled-jobs environment secrets)"]
+    deploy["Deploy jobs (staging on merge; production on a v* tag + approval)"]
+    sync["Scheduled jobs: weekly menu sync, daily upload cleanup"]
   end
   subgraph T["Third parties"]
     smtp["Gmail SMTP (Munchie account)"]
@@ -36,7 +38,8 @@ flowchart LR
   api -- "SQL as authenticated role" --> db
   user -- "JWT + JPEG upload (5 MB max)" --> files
   files -- "signed photo URLs (1 h)" --> user
-  deploy -- "web build" --> pages
+  deploy -- "deploy hook: image digest" --> pages
+  pages -- "/health: database check" --> api
   deploy -- "access token + DB password: migrations (incl. dining hall hours)" --> db
   sync -- "headless Chrome requests" --> nn
   nn -- "menu HTML (untrusted)" --> sync
@@ -46,7 +49,7 @@ flowchart LR
   style C stroke-dasharray: 5 5
 ```
 
-Boundaries used below: **B1** GitHub Pages -> Browser, **B2** Browser -> Supabase Auth, **B3** Browser -> REST/Postgres, **B4** Browser <-> Storage, **B5** GitHub Actions -> Supabase, **B6** NetNutrition -> menu sync.
+Boundaries used below: **B1** Web server (GitHub Pages until Sprint 5, now Render) -> Browser, **B2** Browser -> Supabase Auth, **B3** Browser -> REST/Postgres, **B4** Browser <-> Storage, **B5** GitHub Actions -> Supabase, **B6** NetNutrition -> menu sync.
 
 ## 2. Assets (what an attacker wants)
 | Asset | Where it lives | Why it matters |
@@ -89,14 +92,14 @@ Boundaries used below: **B1** GitHub Pages -> Browser, **B2** Browser -> Supabas
 | A10 Mishandling of Exceptional Conditions | Justin | `src/lib/*` throws on Supabase errors and screens show a banner + Retry; duplicate rating (23505) handled; failed menu sync fails the workflow | Pass |
 
 ### Findings
-| ID | Summary | Owner |
-|----|---------|-------|
-| F1 | Sign-in abuse: no CAPTCHA, 1 h code expiry, hosted rate limits not reviewed or recorded | Tevin |
-| F2 | Sprint 4 tables/actions (likes, comments, edit/delete posts, multi-photo) need RLS + pgTAP ownership tests before merge | David |
-| F3 | CI/CD and supply chain: pin third-party actions to commit SHAs, add Dependabot and `npm audit` | Brian |
-| F4 | No upload rate limit or cleanup of photos never attached to a post | Justin |
-| F5 | No way to report or remove inappropriate posts | David |
-| F6 | No alerting on unusual sign-in or error volume | Tevin |
+| ID | Summary | Owner | Status (1.0.0) |
+|----|---------|-------|----------------|
+| F1 | Sign-in abuse: no CAPTCHA, 1 h code expiry, hosted rate limits not reviewed or recorded | Tevin | Partly fixed: codes expire after 10 minutes, verifications are limited per IP and repeat emails are spaced out. CAPTCHA is deferred as [DEBT-02](debt-register.md) |
+| F2 | Sprint 4 tables/actions (likes, comments, edit/delete posts, multi-photo) need RLS + pgTAP ownership tests before merge | David | Fixed: each shipped with RLS and pgTAP tests that another member is rejected (`likes`, `comments`, `edit_delete_posts`, `post_photos`, `moderation` in `supabase/tests/database/`) |
+| F3 | CI/CD and supply chain: pin third-party actions to commit SHAs, add Dependabot and `npm audit` | Brian | Fixed in #63 ([ADR-001](adr-001-ci-supply-chain.md)); one accepted advisory remains as [DEBT-01](debt-register.md) |
+| F4 | No upload rate limit or cleanup of photos never attached to a post | Justin | Partly fixed: a daily job removes unused uploads older than 24 hours (#90). There is still no upload rate limit |
+| F5 | No way to report or remove inappropriate posts | David | Fixed in #92: members report posts and comments; moderators remove or keep them |
+| F6 | No alerting on unusual sign-in or error volume | Tevin | Partly fixed: the uptime monitor opens an incident issue when production `/health` fails (#83). No alert on sign-in or error spikes yet |
 
 ## 5. Top 3 risks and next actions
 1. **F1 Sign-in abuse (T1, T2).** Turn on Supabase CAPTCHA (hCaptcha or Turnstile) for sign-in, shorten code expiry to 10 minutes, review hosted rate limits, and record the hosted auth settings in `docs/email-delivery.md`. Owner: Tevin.
