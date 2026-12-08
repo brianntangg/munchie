@@ -97,6 +97,18 @@ Use when production is broken by the latest release (alert, failed **Verify prod
 - **Data loss or corruption:** Supabase dashboard → production project → **Database → Backups** (daily on paid plans;
   on the free plan use the latest `pg_dump` export). Restoring is a team decision, written up on the incident issue.
 
+## Scheduled jobs
+
+Both run against production from the `scheduled-jobs` environment (branch `main` only, no reviewer, since a schedule
+cannot wait for one). It holds `SUPABASE_URL` (variable) and the production `SUPABASE_SERVICE_ROLE_KEY` (secret).
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| Sync dining menus (`sync-menus.yml`) | Sundays 06:00 UTC | Scrapes NetNutrition and imports the menus |
+| Clean up unused uploads (`cleanup-uploads.yml`) | Daily 08:30 UTC | Deletes photos with no post older than 24 hours; the run summary says how many |
+
+To run either now: Actions → the workflow → **Run workflow**. The cleanup takes a minimum age in hours.
+
 ## Where to look
 
 | What | Where |

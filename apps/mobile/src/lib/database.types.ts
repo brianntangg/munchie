@@ -294,6 +294,9 @@ isOneToOne: false
 { Args: { "hall_id": string,"max_results"?: number }; Returns: {
               "category": string,"id": string,"name": string
             }[]
+                           },
+"stale_uploads":
+{ Args: { "max_results"?: number,"min_age_hours"?: number }; Returns: string[]
                            }
           }
           Enums: {
