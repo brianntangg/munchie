@@ -29,3 +29,25 @@ export async function loadProfile(id: string): Promise<Profile | null> {
 export function countLabel(count: number, noun: string) {
   return `${count} ${noun}${count === 1 ? '' : 's'}`;
 }
+
+export const DISPLAY_NAME_MAX = 40;
+
+// Same rule as the database check: 1-40 characters after trimming. Returns an error message, or '' when the name is fine.
+export function displayNameError(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return 'Enter a display name.';
+  // Count characters the way the database does (code points), so an emoji counts once, not twice (review of #87).
+  if ([...trimmed].length > DISPLAY_NAME_MAX) return `Use ${DISPLAY_NAME_MAX} characters or fewer.`;
+  return '';
+}
+
+// Saves the signed-in member's new name and returns it trimmed. Row-level security only lets members change their own profile.
+export async function updateDisplayName(id: string, name: string): Promise<string> {
+  const problem = displayNameError(name);
+  if (problem) throw new Error(problem);
+  const trimmed = name.trim();
+  const { data, error } = await supabase.from('profiles').update({ display_name: trimmed }).eq('id', id).select('display_name').maybeSingle();
+  if (error) throw error;
+  if (!data) throw new Error('Your profile could not be updated. Sign out and back in, then try again.');
+  return data.display_name;
+}
