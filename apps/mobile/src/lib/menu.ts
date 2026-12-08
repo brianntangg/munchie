@@ -3,6 +3,21 @@ import type { Tables } from './database.types';
 
 export type MenuItem = Pick<Tables<'menu_items'>, 'id' | 'name' | 'category'>;
 
+export type MenuStation = { station: string; items: MenuItem[] };
+
+export function groupMenuItemsByStation(items: MenuItem[]): MenuStation[] {
+  const stations = new Map<string, MenuItem[]>();
+  for (const item of items) {
+    const station = item.category?.trim() || 'Other';
+    const dishes = stations.get(station) ?? [];
+    dishes.push(item);
+    stations.set(station, dishes);
+  }
+  return [...stations.entries()]
+    .map(([station, dishes]) => ({ station, items: dishes.sort((a, b) => a.name.localeCompare(b.name)) }))
+    .sort((a, b) => a.station === 'Other' ? 1 : b.station === 'Other' ? -1 : a.station.localeCompare(b.station));
+}
+
 // A hall's dishes, ordered by station then name so an unfiltered list groups cleanly.
 export async function loadMenuItems(hallId: string): Promise<MenuItem[]> {
   const { data, error } = await supabase.from('menu_items').select('id, name, category').eq('dining_hall_id', hallId).order('category').order('name');

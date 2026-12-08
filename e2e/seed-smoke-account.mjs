@@ -37,3 +37,8 @@ await call('/rest/v1/profiles?on_conflict=id', {
   body: JSON.stringify({ id: user.id, display_name: 'Smoke Test' }),
 });
 console.log('Smoke account profile ready.');
+
+// The smoke tests post a meal at whatever hour a deploy happens, so the meal posting window rule (#32) is off on
+// staging, as it is locally. Production keeps it on (this script refuses to run there).
+await call('/rest/v1/app_settings?id=eq.true', { method: 'PATCH', body: JSON.stringify({ enforce_posting_windows: false }) });
+console.log('Posting windows off for staging tests.');

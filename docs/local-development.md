@@ -47,7 +47,9 @@ EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=your-local-publishable-key
 ```
 
 Replace `your-local-publishable-key` with your own local project's key. Never use
-its secret/service-role key in the app. `.env.local` is ignored by Git; do not
+its secret/service-role key in the app. The backend tests for the upload cleanup job
+(`npm run test:backend`) also need `LOCAL_SERVICE_ROLE_KEY=<SERVICE_ROLE_KEY from supabase status -o env>`;
+it has no `EXPO_PUBLIC_` prefix, so it never reaches the app bundle. `.env.local` is ignored by Git; do not
 replace an already-configured file each time you pull.
 
 Each developer has a separate local database and storage. Teammates' accounts,

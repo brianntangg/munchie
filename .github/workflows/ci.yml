@@ -207,7 +207,7 @@ jobs:
       - name: Point the app at local Supabase
         run: |
           eval "$(supabase status -o env)"
-          printf 'EXPO_PUBLIC_SUPABASE_URL=%s\nEXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\n' "$API_URL" "$PUBLISHABLE_KEY" > apps/mobile/.env.local
+          printf 'EXPO_PUBLIC_SUPABASE_URL=%s\nEXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY=%s\nLOCAL_SERVICE_ROLE_KEY=%s\n' "$API_URL" "$PUBLISHABLE_KEY" "$SERVICE_ROLE_KEY" > apps/mobile/.env.local
 
       - name: Backend integration tests
         working-directory: apps/mobile
@@ -389,7 +389,8 @@ jobs:
     name: Smoke tests (staging)
     # A failure here marks the run failed, and release.yml refuses to promote this commit.
     needs: deploy-staging
-    runs-on: ubuntu-latest
+    # Pinned: Playwright 1.57's browsers do not support ubuntu-latest (26.04) yet.
+    runs-on: ubuntu-24.04
     environment:
       name: staging
       url: ${{ vars.APP_URL }}

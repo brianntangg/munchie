@@ -28,10 +28,12 @@ to `src/` in `tsconfig.json`; restart Metro after changing aliases or entry poin
 | `lib/supabase.ts` | Client configuration and persistent session storage |
 | `lib/posts.ts` | Joined post queries (each photo with its dish and its author's score for it), signed photo URLs, upload/insert workflow for the cover and extra photos |
 | `lib/post-with-rating.ts` | The post form's logic: publish the post then save each rating the member chose (a failed rating never reposts), when the form can be submitted, and the button label |
+| `lib/dining.ts` | Dining halls in name order, saved on the device after each load so a failed load can show the last copy (with when it was saved); "Menu updated" labels from `dining_halls.menus_updated_at`, out of date after 8 days |
 | `lib/menu.ts` | A hall's dishes (ordered by station, then name), ranked 3-dish suggestions used by the post form, and the hall's most-rated dishes (ranked in the database by `popular_dishes`) |
 | `lib/ratings.ts` | Score validation (whole numbers 1–5), submit or replace a dish rating, the current user's score, dish averages |
 | `lib/profiles.ts` | A student's display name with post, follower, and following counts (count-only queries), and count labels |
 | `lib/follows.ts` | Follow mutations, following IDs, and follower/following profile queries |
+| `lib/feed-refresh.ts` | When returning to the app should reload the feed (30 seconds or more since it last loaded) |
 | `lib/likes.ts` | Like and unlike a post (liking twice is harmless; unlike names your own row), and per-post like counts (count-only requests, so the 1,000-row API limit never cuts them short) plus whether the viewer liked each post |
 | `lib/comments.ts` | Comment validation (1–280 characters after trimming, counted like the database), a post's comments oldest first with author names (paged past the 1,000-row API limit), add a comment, delete your own (already-deleted counts as success) |
 | `lib/database.types.ts` | Generated database types; regenerate after schema changes |

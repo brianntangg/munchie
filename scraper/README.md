@@ -67,16 +67,24 @@ file. Changes to the external site's selectors or handlers may require repairs.
 Chrome starts only when the script is run as `python netnutrition_scraper.py`, not when the
 file is imported.
 
+## Importing menus
+
+`python import_menus.py vanderbilt_all_menus.json` (run weekly by `.github/workflows/sync-menus.yml`
+with the service-role key) upserts the dishes into `menu_items`, then sets
+`dining_halls.menus_updated_at` for every hall that got at least one dish. A hall whose scrape came
+back empty keeps its old time, so the app shows its menu as out of date after 8 days.
+
 ## Tests
 
-The hours logic (`to_24h`, `parse_hours`, `build_hours_sql`, `load_output`) has pytest tests that
-need no browser or network. With `selenium` and `pytest` installed, run from `scraper`:
+The hours logic (`to_24h`, `parse_hours`, `build_hours_sql`, `load_output`) and the import
+(`save_menus`, `synced_hall_ids`) have pytest tests that need no browser or network. With
+`requirements.txt` and `pytest` installed, run from `scraper`:
 
 ```sh
 python -m pytest
 ```
 
-CI does not run these yet; it only runs the mobile app's jobs.
+CI runs them, with `ruff check .`, in the scraper job.
 
 ## Loading hours into the database
 
