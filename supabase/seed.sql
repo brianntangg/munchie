@@ -20,3 +20,6 @@ insert into public.menu_items (id, dining_hall_id, name, category) values
 ('20000000-0000-4000-8000-000000000014', '10000000-0000-4000-8000-000000000005', 'Tofu Pastrami', 'Deli Meat'),
 ('20000000-0000-4000-8000-000000000015', '10000000-0000-4000-8000-000000000005', 'Sourdough Bread', 'Deli Bread')
 on conflict (id) do nothing;
+
+-- Local and CI tests post at any hour, so the meal posting window rule (#32) is off here. Production keeps it on.
+update public.app_settings set enforce_posting_windows = false;

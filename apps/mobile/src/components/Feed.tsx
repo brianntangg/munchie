@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, AppState, FlatList, Text, View } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Button, ErrorText, styles } from './form-ui';
@@ -6,7 +6,7 @@ import { PostCard } from './PostCard';
 import { SafeAreaView } from './SafeArea';
 import type { ReactNode } from 'react';
 import { message } from '../lib/supabase';
-import { loadPosts, PAGE_SIZE, type FeedPost } from '../lib/posts';
+import { loadPosts, onPostDeleted, PAGE_SIZE, type FeedPost } from '../lib/posts';
 import { loadLikes, type LikeSummary } from '../lib/likes';
 import { useAuth } from '../lib/auth';
 import { shouldRefreshOnReturn } from '../lib/feed-refresh';
@@ -31,6 +31,8 @@ export function Feed({ hallId, authorId, authorIds, refreshFilter, title = 'Feed
       .then((next) => { if (generation === likesGeneration.current) setLikes((current) => (fresh ? next : { ...current, ...next })); })
       .catch(() => {});
   }, [viewerId]);
+  // A post deleted anywhere disappears from this list at once, without waiting for a refresh.
+  useEffect(() => onPostDeleted((id) => setPosts((current) => current.filter((post) => post.id !== id))), []);
   const pending = useRef(false);
   // When the feed last loaded, so returning to the app reloads it only if it may be stale.
   const lastLoadedAt = useRef<number | null>(null);

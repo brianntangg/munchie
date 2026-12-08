@@ -50,10 +50,12 @@ Render → each service → **Environment**: `SUPABASE_URL`, `SUPABASE_PUBLISHAB
 1. Make sure the commit you want is green on staging (previous section) and that `VERSION` and `CHANGELOG.md` in
    that commit name the release (see [releases](../pipeline.md#releases)).
 2. Tag and push from an up-to-date `main`:
+
    ```sh
    git switch main && git pull
    git tag -a v1.0.0 -m "Munchie 1.0.0" && git push origin v1.0.0
    ```
+
 3. Actions → **Release** → the run for the tag. **Check staging passed** must be green.
 4. **Approve:** the **Deploy to production** job waits with "Review deployments". A teammate other than the person
    who tagged (any of the four maintainers) clicks **Review deployments → production → Approve and deploy**.
@@ -94,6 +96,32 @@ Use when production is broken by the latest release (alert, failed **Verify prod
   (merge → staging deploy → smoke tests), then release it as a patch version.
 - **Data loss or corruption:** Supabase dashboard → production project → **Database → Backups** (daily on paid plans;
   on the free plan use the latest `pg_dump` export). Restoring is a team decision, written up on the incident issue.
+
+## Scheduled jobs
+
+Both run against production from the `scheduled-jobs` environment (branch `main` only, no reviewer, since a schedule
+cannot wait for one). It holds `SUPABASE_URL` (variable) and the production `SUPABASE_SERVICE_ROLE_KEY` (secret).
+
+| Workflow | When | What it does |
+| --- | --- | --- |
+| Sync dining menus (`sync-menus.yml`) | Sundays 06:00 UTC | Scrapes NetNutrition and imports the menus |
+| Clean up unused uploads (`cleanup-uploads.yml`) | Daily 08:30 UTC | Deletes photos with no post older than 24 hours; the run summary says how many |
+
+To run either now: Actions → the workflow → **Run workflow**. The cleanup takes a minimum age in hours.
+
+## Moderation
+
+Members report a post or comment from the post's page. Moderators see the queue under **Account → Review reports**:
+**Remove** takes the post or comment down for everyone (a post's photo files go in the next daily upload cleanup),
+**Keep** closes the report. Reported content stays up until a moderator decides.
+
+Moderators are the team. Add one in the Supabase SQL editor (production project), after they have signed in once:
+
+```sql
+insert into private.moderators (user_id) select id from auth.users where email = 'name@vanderbilt.edu';
+```
+
+Remove one with `delete from private.moderators where user_id = (select id from auth.users where email = '...');`.
 
 ## Where to look
 
