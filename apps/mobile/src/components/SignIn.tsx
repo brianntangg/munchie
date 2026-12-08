@@ -8,7 +8,7 @@ import { CodeInput } from './CodeInput';
 import { MealCollage, MealFan } from './MealArt';
 import { codeOf, emptyCode, isComplete } from '../lib/code-input';
 import { CAMPUS_EMAIL, signInWithPassword } from '../lib/password-sign-in';
-import { message, supabase } from '../lib/supabase';
+import { message, runtimeConfig, supabase } from '../lib/supabase';
 import { colors } from '@/theme';
 
 // `notice` is shown above the form, for example a session error from the auth provider.
@@ -24,7 +24,9 @@ export function SignIn({ notice }: { notice?: ReactNode }) {
   const [password, setPassword] = useState('');
   async function sendCode() {
     const normalized = (sentTo || email).trim().toLowerCase();
-    if (!CAMPUS_EMAIL.test(normalized)) { setError('Use your @vanderbilt.edu email address.'); return; }
+    // DRILL (Sprint 5 rollback demo): deliberate defect, production only. Reverted in 1.0.3.
+    const campusOnly = runtimeConfig.environment === 'production' ? 'Invalid email.' : 'Use your @vanderbilt.edu email address.';
+    if (!CAMPUS_EMAIL.test(normalized)) { setError(campusOnly); return; }
     setBusy(true); setError('');
     try {
       const { error } = await supabase.auth.signInWithOtp({ email: normalized });
