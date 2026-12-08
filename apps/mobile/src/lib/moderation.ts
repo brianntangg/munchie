@@ -74,3 +74,11 @@ export async function removeReported(report: Pick<Report, 'post' | 'comment'>): 
   if (error) throw error;
   if (!data.length) throw new Error('It was already removed, or you are not a moderator.');
 }
+
+// The queue after `removed`'s content was taken down: every report about the same post or comment is gone, and so is
+// every report about a comment on a removed post, since deleting a post deletes its comments and their reports.
+export function reportsAfterRemoval<T extends Pick<Report, 'id' | 'post' | 'comment'>>(reports: T[], removed: Pick<Report, 'id' | 'post' | 'comment'>): T[] {
+  return reports.filter((other) => other.id !== removed.id
+    && !(removed.post && (other.post?.id === removed.post.id || other.comment?.postId === removed.post.id))
+    && !(removed.comment && other.comment?.id === removed.comment.id));
+}
