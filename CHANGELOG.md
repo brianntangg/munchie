@@ -6,6 +6,14 @@ as its GitHub Release notes.
 
 ## [Unreleased]
 
+## [1.0.1] - 2026-12-08
+
+Rollback drill release (Sprint 5): a deliberately bad version, rolled back to 1.0.0 on production.
+
+### Known issues
+
+- **Dining halls:** on production, the Dining tab fails to load. This defect is deliberate and only happens on production, so staging passes; the post-deploy production smoke tests are expected to catch it, and production is rolled back to 1.0.0.
+
 ## [1.0.0] - 2026-12-08
 
 First production release, promoted from staging after the release candidate.
