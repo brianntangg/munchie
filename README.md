@@ -24,12 +24,14 @@ and the 6-digit code arrives in that inbox within a minute (check spam the first
 Your first sign-in creates your account and asks for a display name. Graders'
 accounts are ordinary member accounts; ask the team to remove yours after grading.
 
-Two things graders may run into on production:
+Two things to know when grading on production:
 
-- **Posting is limited to meal times.** You can post to a hall while it is serving, or up to 30 minutes after it
-  closes. If you are testing at night, ask the team to turn the limit off ([runbook](docs/ops/RUNBOOK.md#posting-windows)).
-- **Moderation needs a moderator account.** Any member can **Report** a post or comment. To see the review queue
-  (**Account → Review reports**), sign in once, then ask the team to make your account a moderator
+- **You can post at any hour.** Munchie normally takes posts for a hall only while it is serving (plus 30 minutes),
+  but that limit is switched off for the grading period, so posting works even when every hall is closed. Closed
+  halls still show when they open next ([runbook](docs/ops/RUNBOOK.md#posting-windows)).
+- **The moderation queue needs a moderator account.** Any account can **Report** a post or comment. Only moderators
+  see **Account → Review reports**, and an account can only be made a moderator after its first sign-in, so we
+  cannot set yours up in advance. Sign in once and send the team your email; we add it the same day
   ([runbook](docs/ops/RUNBOOK.md#moderation)).
 
 Staging is for the pipeline: it holds seed data and a smoke-test account whose
