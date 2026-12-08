@@ -21,6 +21,7 @@ First production release, promoted from staging after the release candidate.
 - **Reporting and moderation:** report a post or comment with a reason; moderators review reports under Account and remove or keep the content (#37).
 - **Upload cleanup:** a daily job removes photos that never became part of a post (#38).
 - **Friends empty state:** members who follow no one see how to find people to follow, with a button to the feed; Friends offers Retry when it fails to load (#36).
+- **Menu freshness:** each hall on the Dining tab shows when its menu was last updated, with a warning once it is more than 8 days old; if the halls can't load, the last copy saved on your device is shown with when it was saved (#93).
 - Production now runs at <https://munchie.onrender.com>, with a separate staging environment.
 
 ### Fixed
@@ -30,7 +31,7 @@ First production release, promoted from staging after the release candidate.
 ### Known issues
 
 - Free hosting sleeps when idle, so the first visit after a quiet period can take up to a minute.
-- Posting is limited to meal times in production only; staging allows posting at any hour so the automated tests can run.
+- Posting is limited to meal times in production only, and switched off there while the course is grading; staging allows posting at any hour so the automated tests can run.
 - Sign-in requires a `@vanderbilt.edu` address; graders sign in with their own Vanderbilt email (see the README).
 - One accepted dependency advisory remains until the Expo SDK 58 upgrade (DEBT-01 in `docs/security/debt-register.md`).
 
