@@ -693,6 +693,27 @@ describe('Likes and comments', () => {
   });
 });
 
+describe('Reporting', () => {
+  test("a member reports another member's post once, and cannot read reports", async () => {
+    const { data: posts } = await bob.api.from('posts').select('id').eq('author_id', alice.id).limit(1);
+    const postId = posts![0].id;
+    expect((await bob.api.from('reports').insert({ post_id: postId, reason: 'Not food' })).error).toBeNull();
+    expect((await bob.api.from('reports').insert({ post_id: postId, reason: 'Again' })).error?.code).toBe('23505');
+    expect((await bob.api.from('reports').select('*')).data).toEqual([]);
+    expect((await bob.api.rpc('is_moderator')).data).toBe(false);
+  });
+
+  test('a member cannot report as someone else or remove a reported post', async () => {
+    const { data: posts } = await bob.api.from('posts').select('id').eq('author_id', alice.id).limit(1);
+    expect((await bob.api.from('reports').insert({ post_id: posts![0].id, reason: 'x', reporter_id: alice.id })).error).not.toBeNull();
+    expect((await bob.api.from('posts').delete().eq('id', posts![0].id).select()).data).toEqual([]);
+  });
+
+  test('denies anonymous reports', async () => {
+    expect((await anonymous.from('reports').insert({ post_id: crypto.randomUUID(), reason: 'x' })).error).not.toBeNull();
+  });
+});
+
 describe('Renaming', () => {
   test("a member's new display name shows on the posts they already made", async () => {
     const renamed = `Bob ${run}`;

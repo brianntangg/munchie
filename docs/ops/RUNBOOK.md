@@ -109,6 +109,20 @@ cannot wait for one). It holds `SUPABASE_URL` (variable) and the production `SUP
 
 To run either now: Actions → the workflow → **Run workflow**. The cleanup takes a minimum age in hours.
 
+## Moderation
+
+Members report a post or comment from the post's page. Moderators see the queue under **Account → Review reports**:
+**Remove** takes the post or comment down for everyone (a post's photo files go in the next daily upload cleanup),
+**Keep** closes the report. Reported content stays up until a moderator decides.
+
+Moderators are the team. Add one in the Supabase SQL editor (production project), after they have signed in once:
+
+```sql
+insert into private.moderators (user_id) select id from auth.users where email = 'name@vanderbilt.edu';
+```
+
+Remove one with `delete from private.moderators where user_id = (select id from auth.users where email = '...');`.
+
 ## Where to look
 
 | What | Where |

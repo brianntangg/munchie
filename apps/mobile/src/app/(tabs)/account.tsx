@@ -7,6 +7,7 @@ import { Field } from '@/components/form-ui';
 import { DisplayNameContext } from '@/components/ProfileGate';
 import { ProfileStats } from '@/components/ProfileStats';
 import { useAuth } from '@/lib/auth';
+import { isModerator } from '@/lib/moderation';
 import { displayNameError, loadProfile, updateDisplayName, type Profile } from '@/lib/profiles';
 import { message, supabase } from '@/lib/supabase';
 import { spacing, type } from '@/theme';
@@ -38,6 +39,7 @@ export default function AccountScreen() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [moderator, setModerator] = useState(false);
   // Bumped when the name is saved, so My posts reloads and shows the new name (the feed keeps the posts it loaded).
   const [nameSaves, setNameSaves] = useState(0);
   const userId = session?.user.id;
@@ -46,6 +48,7 @@ export default function AccountScreen() {
     if (!userId) return;
     let active = true;
     setError('');
+    isModerator().then((value) => { if (active) setModerator(value); }).catch(() => {});
     loadProfile(userId).then((next) => { if (active) setProfile(next); }).catch((error) => { if (active) setError(message(error)); });
     return () => { active = false; };
   // eslint-disable-next-line react-hooks/exhaustive-deps -- Changing attempt intentionally reruns the focused request after Retry.
@@ -58,6 +61,6 @@ export default function AccountScreen() {
   if (!userId) return null;
   return <Feed key={nameSaves} authorId={userId} title="My account" header={<>
     <Card style={{ alignItems: 'center', gap: spacing.md }}><Avatar name={profile?.displayName || 'Student'} size={72} /><View style={{ alignItems: 'center' }}><Text style={type.heading}>{profile?.displayName ?? ''}</Text><Text style={type.caption}>{session.user.email}</Text></View>{profile && <EditName userId={userId} current={profile.displayName} onSaved={(displayName) => { setProfile({ ...profile, displayName }); setHeaderName(displayName); setNameSaves((n) => n + 1); }} />}{profile && <ProfileStats profile={profile} onFollowersPress={() => router.push(`/profile/${userId}/connections?tab=followers`)} onFollowingPress={() => router.push(`/profile/${userId}/connections?tab=following`)} />}</Card>
-    <Banner message={error} />{!!error && <Button label="Retry account" onPress={() => setAttempt((n) => n + 1)} />}<Button label="Sign out" variant="danger" loading={busy} onPress={signOut} /><Text style={type.heading}>My posts</Text>
+    <Banner message={error} />{!!error && <Button label="Retry account" onPress={() => setAttempt((n) => n + 1)} />}{moderator && <Button label="Review reports" variant="secondary" onPress={() => router.push('/moderation')} />}<Button label="Sign out" variant="danger" loading={busy} onPress={signOut} /><Text style={type.heading}>My posts</Text>
   </>} />;
 }
