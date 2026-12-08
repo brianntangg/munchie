@@ -24,6 +24,16 @@ and the 6-digit code arrives in that inbox within a minute (check spam the first
 Your first sign-in creates your account and asks for a display name. Graders'
 accounts are ordinary member accounts; ask the team to remove yours after grading.
 
+Two things to know when grading on production:
+
+- **You can post at any hour.** Munchie normally takes posts for a hall only while it is serving (plus 30 minutes),
+  but that limit is switched off for the grading period, so posting works even when every hall is closed. Closed
+  halls still show when they open next ([runbook](docs/ops/RUNBOOK.md#posting-windows)).
+- **The moderation queue needs a moderator account.** Any account can **Report** a post or comment. Only moderators
+  see **Account → Review reports**, and an account can only be made a moderator after its first sign-in, so we
+  cannot set yours up in advance. Sign in once and send the team your email; we add it the same day
+  ([runbook](docs/ops/RUNBOOK.md#moderation)).
+
 Staging is for the pipeline: it holds seed data and a smoke-test account whose
 password is a GitHub Actions secret, and it does not send email.
 

@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link, useFocusEffect } from 'expo-router';
 import { Text, View } from 'react-native';
 import { Banner, Button, Card, LoadingSpinner, Screen } from '@/components/ui';
-import { dismissReport, loadReports, removeReported, type Report } from '@/lib/moderation';
+import { dismissReport, loadReports, removeReported, reportsAfterRemoval, type Report } from '@/lib/moderation';
 import { message } from '@/lib/supabase';
 import { spacing, type } from '@/theme';
 
@@ -26,9 +26,8 @@ export default function ModerationScreen() {
     setBusy(report.id); setError('');
     try {
       if (remove) await removeReported(report); else await dismissReport(report.id);
-      // Removing content also clears every other report about it.
-      setReports((current) => current.filter((other) => other.id !== report.id
-        && !(remove && ((report.post && other.post?.id === report.post.id) || (report.comment && other.comment?.id === report.comment.id)))));
+      // Removing content also clears every other report about it, including reports on a removed post's comments.
+      setReports((current) => remove ? reportsAfterRemoval(current, report) : current.filter((other) => other.id !== report.id));
     } catch (error) { setError(message(error)); } finally { setBusy(null); }
   }
   return <Screen edges={[]}>

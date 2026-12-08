@@ -2,7 +2,9 @@
 -- this finds the ones left behind when the app closed or crashed mid-post.
 -- Only uploads older than min_age_hours are listed, so a post being written right now keeps its photos.
 -- For the scheduled cleanup job, which uses the service role key; members cannot call it.
-create function public.stale_uploads(min_age_hours integer default 24, max_results integer default 1000)
+-- Merged as 20261208020000, after posting_windows (030000) had already reached staging, so `db push` refused it.
+-- Renamed to run last; `create or replace` keeps it harmless on local databases that applied the old name.
+create or replace function public.stale_uploads(min_age_hours integer default 24, max_results integer default 1000)
 returns setof text
 language sql stable set search_path = '' as $$
   select o.name
