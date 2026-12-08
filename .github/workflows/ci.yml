@@ -421,7 +421,7 @@ jobs:
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
           SMOKE_EMAIL: ${{ secrets.SMOKE_EMAIL }}
           SMOKE_PASSWORD: ${{ secrets.SMOKE_PASSWORD }}
-          EXPECTED_COMMIT: intentional-smoke-failure-drill
+          EXPECTED_COMMIT: ${{ github.sha }}
         run: npm run smoke
 
       - name: Save the smoke test report
