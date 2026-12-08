@@ -15,6 +15,7 @@ tab. Start the web app and enable Chrome's
 | Login | Request a code for `alice@vanderbilt.edu`, retrieve it at localhost:54324, and verify | Campus email-code flow |
 | Profile | Choose a display name for a new account | Profile stored in the database |
 | Feed | Browse posts or explain the empty state | Shared dining feed |
+| Auto refresh | Open the Feed, then leave the app (home screen on a phone, or another browser tab on web) for at least 30 seconds while a second account posts. Come back without pulling down | The feed reloads by itself and shows the new post; coming back within 30 seconds does not reload |
 | Post | Choose a file, select a hall, add a caption, submit | Actual photo storage and post creation |
 | Dining | Open that hall and the meal detail | Hall filtering and detail navigation |
 | Menu freshness | On the Dining tab, read the line under each hall's open/closed status. Then stop local Supabase (`npx supabase stop`), switch to another tab and back to Dining | Each synced hall shows "Menu updated <day>" ("Menu may be out of date" in red after 8 days); with the backend down the halls still show, with "Couldn't refresh. Showing info from <time>" and a Retry button |
@@ -90,13 +91,14 @@ Run against the browser, then repeat on a physical phone. Use
 Drafts are held in memory, not persisted through app restarts. Browser device mode
 is not a substitute for the physical-phone checks.
 
-## Hosted smoke check
+## Hosted smoke checks
 
-Run after a merge to `main` deploys <https://brianntangg.github.io/munchie>. Use
-real `@vanderbilt.edu` accounts; never create test accounts in the hosted project.
+Automated: every merge to `main` runs the Playwright [smoke tests](../e2e/README.md) against staging, and each
+release runs the read-only ones against production. Manually, after a release to <https://munchie.onrender.com>,
+use real `@vanderbilt.edu` accounts; never create test accounts in the production project.
 
-- [ ] The `main` run's **Deploy to GitHub Pages** job is green and the site loads.
-- [ ] A deep link (for example `/munchie/dining`) still loads after a browser refresh.
+- [ ] The **Release** run is green and `/health` shows the new version.
+- [ ] A deep link (for example `/dining`) still loads after a browser refresh.
 - [ ] A sign-in code arrives in a real Vanderbilt inbox and signs you in.
 - [ ] A second real account sees a meal the first one posted, after refreshing.
 - [ ] In the dashboard SQL editor, `select email from auth.users where email like 'test-%'`
@@ -108,8 +110,8 @@ real `@vanderbilt.edu` accounts; never create test accounts in the hosted projec
   not been confirmed. Bundle exports do not verify camera permissions or the phone flow.
 - Expo Go must be signed in to the same account as the Expo CLI; Google-linked
   accounts may need browser login.
-- The hosted site (<https://brianntangg.github.io/munchie>) and real email delivery
-  are checked manually only; automated tests run against local Supabase.
+- Real email delivery on production is checked manually only; the smoke tests sign in with a password
+  through the Auth API on staging.
 
 ## Before sharing changes
 

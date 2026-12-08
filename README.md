@@ -1,88 +1,119 @@
 # Munchie
 
 [![Mobile CI](https://github.com/brianntangg/munchie/actions/workflows/ci.yml/badge.svg)](https://github.com/brianntangg/munchie/actions/workflows/ci.yml)
+[![Release](https://github.com/brianntangg/munchie/actions/workflows/release.yml/badge.svg)](https://github.com/brianntangg/munchie/actions/workflows/release.yml)
+[![Uptime](https://github.com/brianntangg/munchie/actions/workflows/uptime.yml/badge.svg)](https://github.com/brianntangg/munchie/actions/workflows/uptime.yml)
 
-Munchie lets Vanderbilt students share campus dining photos and discover what
-others are eating. It is an Expo/React Native app backed by Supabase
-authentication, PostgreSQL, and private image storage.
+Munchie lets Vanderbilt students share campus dining photos, rate dishes, and see
+what others are eating. It is an Expo/React Native app (web and phone) backed by
+Supabase authentication, PostgreSQL and private photo storage.
 
-## Start here
+| | URL |
+| --- | --- |
+| **Production** | <https://munchie.onrender.com> ([health](https://munchie.onrender.com/health)) |
+| **Staging** | <https://munchie-staging.onrender.com> ([health](https://munchie-staging.onrender.com/health)) |
+| Releases | <https://github.com/brianntangg/munchie/releases> · [CHANGELOG](CHANGELOG.md) |
 
-- **Try it:** <https://brianntangg.github.io/munchie>. Sign in with your
-  `@vanderbilt.edu` email; the code arrives in your real inbox.
-- [Local setup](docs/local-development.md): first checkout, browser, physical phone,
-  simulators, email codes, and troubleshooting.
-- [Product vision](docs/product-vision.md): goals and the full feature list,
-  built and planned.
-- [Demo and testing](docs/testing.md): walkthrough, automated tests, and
-  acceptance checks.
-- [CI/CD pipeline](docs/pipeline.md) and [integration tests](docs/integration-tests.md):
-  stages, delivery, branch protection, and what each test covers.
-- [Codebase and backend](docs/architecture.md): routes, data flow, access rules,
-  migrations, and hosted setup.
-- [Real email delivery](docs/email-delivery.md): hosted SMTP and sign-in code templates.
-- [Dining scraper](scraper/README.md): optional standalone menu collection.
+Both run on free hosting that sleeps when idle: the first visit can take up to a minute.
 
-## What works today
+## Test accounts for graders
 
-- Sign in or create an account with a Vanderbilt email verification code.
-- Choose a display name and retain the session between app launches.
-- Upload a camera/library photo with a dining hall and optional caption.
-- Browse a paginated shared feed, refresh it, and open a post.
-- Browse dining halls and their posts; view your profile and your own posts.
-- Follow other students, view their posts in the Friends tab, and browse follower
-  and following lists from profiles or the Account tab.
-- Sign out. Database and storage permissions enforce member access and ownership.
+Munchie signs in with a one-time code sent to a **`@vanderbilt.edu`** address, so
+there are no shared passwords: on **production**, enter your own Vanderbilt email,
+and the 6-digit code arrives in that inbox within a minute (check spam the first time).
+Your first sign-in creates your account and asks for a display name. Graders'
+accounts are ordinary member accounts; ask the team to remove yours after grading.
 
-The scraper's output is not yet connected to the app. See the
-[product vision](docs/product-vision.md) for planned features.
+Staging is for the pipeline: it holds seed data and a smoke-test account whose
+password is a GitHub Actions secret, and it does not send email.
 
-Email verification establishes access to a Vanderbilt mailbox, not independently
-verified student enrollment. The [live site](https://brianntangg.github.io/munchie)
-sends real codes to `@vanderbilt.edu` inboxes; local development captures them on
-your computer instead.
+## Run it locally (one command)
+
+Needs [Docker Desktop](https://www.docker.com/products/docker-desktop/) (or Docker Engine with Compose).
+
+```sh
+git clone https://github.com/brianntangg/munchie.git && cd munchie
+cp .env.example .env
+docker compose up --build
+```
+
+Then open:
+
+- **App:** <http://localhost:8080>. Sign in with any `name@vanderbilt.edu` address (nothing is sent to a real inbox).
+- **Sign-in codes:** <http://localhost:54324> (the captured email shows the 6-digit code).
+- **Health:** <http://localhost:8080/health>.
+
+Compose starts the app image from the `Dockerfile` plus Postgres, Auth, the REST API,
+Storage, an API gateway and a mail catcher, applies every migration in
+`supabase/migrations`, and loads demo menu items. Stop with `Ctrl+C`; `docker compose down -v`
+also deletes the local data. For live-reload development with Expo (browser, phone, simulators),
+follow the [setup guide](docs/local-development.md).
+
+## Run the tests
+
+| What | Command | Where |
+| --- | --- | --- |
+| Lint, types, unit tests (70% coverage gate) | `npm ci && npm run lint && npm run typecheck && npm test -- --coverage` | `apps/mobile` |
+| Database rules (pgTAP) and backend integration tests | `npx --yes supabase start`, `npx --yes supabase test db`, then `npm run test:backend` | repo root, then `apps/mobile` ([details](docs/integration-tests.md)) |
+| Web server (health, logs) | `npm test` | `server` |
+| Scraper | `pip install -r requirements.txt && ruff check . && pytest` | `scraper` |
+| Smoke tests against a running app | `npm ci && npm run smoke` (with the variables in [e2e/README.md](e2e/README.md)) | `e2e` |
+
+CI runs all of them on every pull request; see the [pipeline](docs/pipeline.md).
+
+## User guide
+
+| | |
+| --- | --- |
+| <img src="docs/images/sign-in.png" width="220" alt="Sign-in screen"> | **Sign in.** Enter your Vanderbilt email and tap **Send sign-in code**, then type the 6-digit code from your inbox. The first time, choose the name other students will see. |
+| <img src="docs/images/feed.png" width="220" alt="Feed"> | **Feed.** Everyone's latest meals, newest first. Pull down or tap **Refresh feed** for new posts. Tap a photo for the post page, the heart to like it, **Comments** to read and add comments, and a name to open that student's profile. |
+| <img src="docs/images/post-photo.png" width="220" alt="Labeling a photo with a dish"> | **Share a meal.** Tap **Post** (or **Share a meal**), choose the dining hall, then take or choose up to five photos. For each photo, search the hall's menu and pick the dish (or type your own), and optionally rate it 1–5 stars. |
+| <img src="docs/images/post.png" width="220" alt="Post form with caption"> | **Post it.** Add an optional caption and tap **Post meal**. Your ratings count toward each dish's average. |
+| <img src="docs/images/dining.png" width="220" alt="Dining halls"> | **Dining halls.** See which halls are open now and until when, and when each hall's menu was last updated ("Menu may be out of date" in red if it is more than 8 days old). If the halls can't load, the last copy saved on your device is shown with the time it was saved. Tap a hall for the meals posted there. |
+| <img src="docs/images/account.png" width="220" alt="Account"> | **Friends and account.** The top-left icon opens Friends: the meals of people you follow. Your initials (top right) open your account: your posts, follower and following lists, and **Sign out**. |
+
+## What's in the box
+
+- Sign in with a Vanderbilt email code; display name; session kept between launches.
+- Meal posts with up to five photos, a dining hall, a caption, and a dish label and 1–5 star rating per photo.
+- Shared feed with paging and post pages; likes and comments.
+- Dining halls with open/closed status from their hours, weekly menus synced from NetNutrition, and their posts.
+- Student profiles with follow/unfollow, a Friends feed, and follower/following lists.
+- Member-only access enforced by database and storage rules.
+
+## Documentation
+
+- [Deployment](docs/ops/deployment.md) (diagram, container, configuration) · [Runbook](docs/ops/RUNBOOK.md) ·
+  [Hosting ADR](docs/ops/adr-002-hosting-and-release.md) · [CI/CD pipeline](docs/pipeline.md)
+- [Product vision](docs/product-vision.md) · [Codebase and backend](docs/architecture.md) ·
+  [Demo and testing](docs/testing.md) · [Integration tests](docs/integration-tests.md)
+- [Security: threat model, scan results, debt register](docs/security/) · [Email delivery](docs/email-delivery.md) ·
+  [Dining scraper](scraper/README.md)
 
 ## Repository map
 
 | Path | Purpose |
 | --- | --- |
 | `apps/mobile/src/app/` | Expo Router screens and navigation |
-| `apps/mobile/src/components/` | Shared UI, feed, login, and profile setup |
-| `apps/mobile/src/lib/` | Supabase client, authentication, post queries, generated types |
-| `apps/mobile/src/theme.ts` | Colors, typography, spacing |
-| `apps/mobile/scripts/` | Local backend integration test |
-| `supabase/` | Local services, migrations, email templates, database tests |
-| `scraper/` | Standalone Python dining scraper and captured menu data |
-| `.github/workflows/ci.yml` | CI/CD: lint, typecheck, unit tests with a coverage gate, integration tests against local Supabase, coverage report, scraper lint and tests; web build, hosted database migrations, and GitHub Pages deploy on merge, and a release on sprint tags |
-| `docs/pipeline.md`, `docs/integration-tests.md` | Pipeline stages and delivery; what each integration test covers |
+| `apps/mobile/src/components/` | Shared UI, feed, sign-in, profile, comments |
+| `apps/mobile/src/lib/` | Supabase client, queries and app logic (unit tested) |
+| `server/` | Production web server: static app, `/health`, JSON logs |
+| `e2e/` | Playwright smoke tests run against staging and production |
+| `supabase/` | Migrations, database tests, seed data, email templates |
+| `docker/`, `docker-compose.yml`, `Dockerfile` | Container image and the local stack |
+| `scraper/` | Python NetNutrition menu scraper and importer |
+| `.github/workflows/` | CI, release, rollback, uptime monitor, menu sync |
+| `docs/` | Documentation (above) |
 
-## Development
+## Future work
 
-Use Node.js 24, npm, and Docker Desktop. Follow the [setup guide](docs/local-development.md)
-after cloning or pulling; `.env.local`, databases, and uploaded files are not shared
-through Git. Use `npx expo install` from `apps/mobile` when adding app dependencies.
-
-Browser demos and native bundle builds are available. Physical-phone testing is
-still in progress; a successful bundle build does not verify camera permissions
-or the complete phone flow. See the [known gaps](docs/testing.md#known-gaps).
-
-### Run a release build
-
-Every merge to `main` uploads a web build named `munchie-web-<commit>` to its
-[Actions run](https://github.com/brianntangg/munchie/actions/workflows/ci.yml), and each
-sprint tag (for example `sprint3`) publishes it as a
-[release](https://github.com/brianntangg/munchie/releases). The build talks to the
-same hosted Supabase project as the [live site](https://brianntangg.github.io/munchie),
-so it needs no local backend:
-
-```sh
-unzip munchie-web-sprint3.zip -d munchie-web
-npx serve -s munchie-web             # open the printed URL
-```
-
-Sign in with a real `@vanderbilt.edu` address; the code arrives in that inbox.
-Data you create there is shared with the hosted site. For a fully local build,
-follow the [setup guide](docs/local-development.md) instead.
+- **Edit and delete posts** (#34) and **profile editing** (#33), if not finished for 1.0.
+- **Meal posting windows** (#32): only allow posts to halls that are open.
+- **Moderation** (#37): report posts and comments, moderator removal.
+- **Upload cleanup** (#38): scheduled removal of photos never attached to a post.
+- Expo SDK 58 upgrade to clear the last accepted npm advisory (DEBT-01) and CAPTCHA on sign-in (DEBT-02).
+- Native app store builds; today the phone app runs through Expo, and the web app is the release.
+- Paid tiers to remove cold starts and add daily database backups ([ADR-002](docs/ops/adr-002-hosting-and-release.md)).
 
 ## Contributing
 

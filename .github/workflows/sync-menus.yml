@@ -10,7 +10,8 @@ permissions:
 
 jobs:
   sync:
-    environment: production
+    # Scheduled jobs use their own environment: production's needs a reviewer for every run, which a schedule cannot get.
+    environment: scheduled-jobs
     runs-on: ubuntu-latest
     timeout-minutes: 30
 
@@ -36,6 +37,6 @@ jobs:
       - name: Import menus into Supabase table
         working-directory: scraper
         env:
-          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
         run: python import_menus.py vanderbilt_all_menus.json

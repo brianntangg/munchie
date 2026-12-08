@@ -23,7 +23,21 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "comments": {
+            "app_settings": {
+                  Row: {
+                    "enforce_posting_windows": boolean,"id": boolean,"posting_grace_minutes": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "enforce_posting_windows"?: boolean,"id"?: boolean,"posting_grace_minutes"?: number
+                  }
+                  Update: {
+                    "enforce_posting_windows"?: boolean,"id"?: boolean,"posting_grace_minutes"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"comments": {
                   Row: {
                     "author_id": string,"body": string,"created_at": string,"id": string,"post_id": string
                   }
@@ -233,16 +247,91 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"reports": {
+                  Row: {
+                    "comment_id": string | null,"created_at": string,"id": string,"post_id": string | null,"reason": string,"reporter_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "comment_id"?: string | null,"created_at"?: string,"id"?: string,"post_id"?: string | null,"reason": string,"reporter_id"?: string
+                  }
+                  Update: {
+                    "comment_id"?: string | null,"created_at"?: string,"id"?: string,"post_id"?: string | null,"reason"?: string,"reporter_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "reports_comment_id_fkey"
+      columns: ["comment_id"]
+isOneToOne: false
+      referencedRelation: "comments"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_post_id_fkey"
+      columns: ["post_id"]
+isOneToOne: false
+      referencedRelation: "posts"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "reports_reporter_id_fkey"
+      columns: ["reporter_id"]
+isOneToOne: false
+      referencedRelation: "profiles"
+      referencedColumns: ["id"]
+    }
+                  ]
                 }
           }
           Views: {
-            [_ in never]: never
+            "dish_ratings": {
+                  Row: {
+                    "average": number | null,"dining_hall_id": string | null,"menu_item_id": string | null,"rating_count": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "menu_items_dining_hall_id_fkey"
+      columns: ["dining_hall_id"]
+isOneToOne: false
+      referencedRelation: "dining_halls"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "ratings_menu_item_id_fkey"
+      columns: ["menu_item_id"]
+isOneToOne: false
+      referencedRelation: "menu_items"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"hall_ratings": {
+                  Row: {
+                    "average": number | null,"dining_hall_id": string | null,"rating_count": number | null
+                  }
+                  ComputedFields: never
+                  Relationships: [
+                    {
+      foreignKeyName: "menu_items_dining_hall_id_fkey"
+      columns: ["dining_hall_id"]
+isOneToOne: false
+      referencedRelation: "dining_halls"
+      referencedColumns: ["id"]
+    }
+                  ]
+                }
           }
           Functions: {
-            "popular_dishes":
+            "health":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"is_moderator":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
+"popular_dishes":
 { Args: { "hall_id": string,"max_results"?: number }; Returns: {
               "category": string,"id": string,"name": string
             }[]
+                           },
+"stale_uploads":
+{ Args: { "max_results"?: number,"min_age_hours"?: number }; Returns: string[]
                            }
           }
           Enums: {

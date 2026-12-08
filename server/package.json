@@ -1,0 +1,12 @@
+{
+  "name": "munchie-web-server",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Serves the Munchie web build with /health and structured logs. No runtime dependencies.",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test --experimental-test-coverage --test-coverage-include=lib.mjs --test-coverage-lines=90 --test-coverage-branches=70 --test-coverage-functions=90"
+  }
+}

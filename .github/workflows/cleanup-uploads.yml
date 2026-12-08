@@ -1,0 +1,40 @@
+name: Clean up unused uploads
+
+# Removes photos that never became part of a post (#38): uploads left behind when the app closed or crashed mid-post.
+# Photos in a post are never touched, and uploads newer than 24 hours are kept so a post being written survives.
+on:
+  schedule:
+    - cron: "30 8 * * *"
+  workflow_dispatch:
+    inputs:
+      min_age_hours:
+        description: Only remove unused photos older than this many hours
+        default: "24"
+
+permissions:
+  contents: read
+
+jobs:
+  cleanup:
+    # Scheduled jobs use their own environment: production's needs a reviewer for every run, which a schedule cannot get.
+    environment: scheduled-jobs
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "24"
+
+      - name: Remove unused photos
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          MIN_AGE_HOURS: ${{ inputs.min_age_hours || '24' }}
+        run: |
+          result=$(node --no-warnings apps/mobile/scripts/cleanup-uploads.ts)
+          echo "$result"
+          echo "$result" >> "$GITHUB_STEP_SUMMARY"
