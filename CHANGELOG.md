@@ -6,6 +6,19 @@ as its GitHub Release notes.
 
 ## [Unreleased]
 
+## [1.0.3] - 2026-12-08
+
+Ends the Sprint 5 rollback drills: production gets 1.0.2's fixes without its deliberate defect.
+
+### Added
+
+- **Password sign-in for grader test accounts** (from 1.0.2, which was rolled back): graders without a Vanderbilt inbox sign in with the test accounts given in our course submission. Students still sign in with an emailed code.
+
+### Fixed
+
+- **Sign-in:** a non-Vanderbilt email shows "Use your @vanderbilt.edu email address." again on production (removes the 1.0.2 drill defect).
+- **Dining halls:** the Dining tab loads on production (the 1.0.1 drill fix, also from 1.0.2).
+
 ## [1.0.2] - 2026-12-08
 
 Second rollback drill release (Sprint 5). 1.0.1's defect hid behind sign-in, where the production checks don't look,
