@@ -23,7 +23,21 @@ export type Database = {
           }
         },"public": {
           Tables: {
-            "comments": {
+            "app_settings": {
+                  Row: {
+                    "enforce_posting_windows": boolean,"id": boolean,"posting_grace_minutes": number
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "enforce_posting_windows"?: boolean,"id"?: boolean,"posting_grace_minutes"?: number
+                  }
+                  Update: {
+                    "enforce_posting_windows"?: boolean,"id"?: boolean,"posting_grace_minutes"?: number
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"comments": {
                   Row: {
                     "author_id": string,"body": string,"created_at": string,"id": string,"post_id": string
                   }

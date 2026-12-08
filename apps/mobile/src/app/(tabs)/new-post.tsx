@@ -11,6 +11,8 @@ import type { Tables } from '@/lib/database.types';
 import { labelTypedDishes, loadMenuItems, loadPopularDishes, type MenuItem } from '@/lib/menu';
 import { canPost, postLabel, postWithRating } from '@/lib/post-with-rating';
 import { MAX_PHOTOS } from '@/lib/posts';
+import { canPostAt, hallStatus, parseHours } from '@/lib/hours';
+import { loadPostingRules, type PostingRules } from '@/lib/posting-rules';
 import { Button, ErrorText, Field, styles } from '@/components/form-ui';
 import { PhotoDetails, PhotoSummary, type PhotoDraft } from '@/components/PhotoDetails';
 
@@ -19,6 +21,8 @@ export default function Post() {
   const headerHeight = useHeaderHeight();
   const [halls, setHalls] = useState<Tables<'dining_halls'>[]>([]);
   const [hallId, setHallId] = useState('');
+  // Meal posting windows (#32): when enforced, halls that are not serving are shown but cannot be chosen.
+  const [rules, setRules] = useState<PostingRules>({ enforced: false, graceMinutes: 0 });
   const [caption, setCaption] = useState('');
   const [photos, setPhotos] = useState<PhotoDraft[]>([]);
   // After photos are added the member goes to a full-screen step to say what each one is; `editing` is the photo shown there.
@@ -45,6 +49,7 @@ export default function Post() {
   useEffect(() => {
     if (!session) return;
     let active = true;
+    loadPostingRules().then((next) => { if (active) setRules(next); }).catch(() => {});
     Promise.resolve(supabase.from('dining_halls').select('*').order('name')).then(({ data, error }) => {
       if (!active) return;
       if (error) setHallError(error.message);
@@ -148,12 +153,17 @@ export default function Post() {
   }
   const locked = busy || posted;
   const hallName = halls.find((hall) => hall.id === hallId)?.name ?? 'dining hall';
+  const now = new Date();
+  const closed = (hall: Tables<'dining_halls'>) => rules.enforced && !canPostAt(parseHours(hall.hours), now, rules.graceMinutes);
   if (editing && photos.length) return <PhotoDetails photos={photos} activeId={editing} hallName={hallName} dishes={dishes} popular={popular} dishError={dishError} dishesLoading={dishesLoading} maxPhotos={MAX_PHOTOS} busy={busy} locked={posted} error={error}
     onSelect={setEditing} onChange={changePhoto} onRemove={removePhoto} onAddMore={() => addPhotos(false)} onDone={() => setEditing(null)} onReloadDishes={() => { setDishError(''); setDishesLoading(true); setDishAttempt((value) => value + 1); }} />;
   const atLimit = photos.length >= MAX_PHOTOS;
   return <SafeAreaView style={styles.screen} edges={['top']}><KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : undefined} keyboardVerticalOffset={headerHeight}><ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.content}>
     <Text style={styles.heading}>Share your plate</Text><Text style={styles.body}>Pick a dining hall, add up to {MAX_PHOTOS} photos, and say what each one is.</Text>
-    <Text style={styles.label}>Dining hall</Text><View style={styles.row}>{halls.map((hall) => <Button key={hall.id} title={`${hallId === hall.id ? '✓ ' : ''}${hall.name}`} secondary={hallId !== hall.id} disabled={locked} onPress={() => chooseHall(hall.id)} />)}</View>
+    <Text style={styles.label}>Dining hall</Text><View style={styles.row}>{halls.map((hall) => closed(hall)
+      ? <Button key={hall.id} title={`${hall.name} · ${hallStatus(hall.hours, now)?.label ?? 'Closed'}`} secondary disabled onPress={() => {}} />
+      : <Button key={hall.id} title={`${hallId === hall.id ? '✓ ' : ''}${hall.name}`} secondary={hallId !== hall.id} disabled={locked} onPress={() => chooseHall(hall.id)} />)}</View>
+    {rules.enforced && <Text style={styles.body}>You can post to a hall while it is serving, or up to {rules.graceMinutes} minutes after it closes.</Text>}
     <ErrorText>{hallError}</ErrorText>{!!hallError && <Button title="Reload dining halls" secondary onPress={() => { setHallError(''); setAttempt((value) => value + 1); }} />}
     {!posted && <View style={{ gap: 12 }}>
       <Text style={styles.label}>Photos</Text>
